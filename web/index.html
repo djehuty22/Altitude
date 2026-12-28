@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Altitude – Gravis ta vie (2027)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Left Pane: 3D Mountain View -->
+    <section class="mountain-pane" id="mountainPane" aria-label="Vue 3D de la montagne">
+      <canvas id="mountainCanvas"></canvas>
+
+      <!-- Top HUD -->
+      <header class="mountain-hud-top">
+        <div class="hud-badge altitude-badge">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M14 6l-3.75 5 2.85 3.8-1.6 1.2C9.81 13.75 7 10 7 10l-6 8h22L14 6z"/>
+          </svg>
+          <div>
+            <div class="altitude-value" id="altitudeValue">1 200 m</div>
+            <div class="altitude-sub" id="altitudeProgress">0 % vers 2027</div>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <label class="hud-select-wrap" title="Cycle jour/nuit">
+            <span class="phase-dot" id="phaseDot"></span>
+            <select id="timeModeSelect" aria-label="Cycle jour/nuit">
+              <option value="auto">Auto (réel)</option>
+              <option value="dawn">Aube</option>
+              <option value="day">Jour</option>
+              <option value="dusk">Crépuscule</option>
+              <option value="night">Nuit</option>
+            </select>
+          </label>
+          <button class="icon-pill" id="toggleQuotesBtn" title="Afficher/masquer les citations" aria-label="Citations">“”</button>
+          <button class="icon-pill" id="resetCameraBtn" title="Recentrer la caméra" aria-label="Recentrer">⌖</button>
+          <button class="icon-pill expand-btn" id="expandMountainBtn" title="Plein écran montagne" aria-label="Agrandir">⤢</button>
+        </div>
+      </header>
+
+      <!-- Centered Rotating Verified Quote -->
+      <div class="quote-overlay" id="quoteOverlay" role="button" tabindex="0" title="Cliquer pour changer de citation">
+        <p class="quote-text" id="quoteText"></p>
+        <span class="quote-author" id="quoteAuthor"></span>
+      </div>
+
+      <!-- Bottom HUD: Camp chips + Zoom slider -->
+      <footer class="mountain-hud-bottom">
+        <div class="camp-chips" id="campChips"></div>
+        <div class="zoom-bar" aria-label="Contrôle du zoom">
+          <button class="zoom-step" id="zoomOutBtn" aria-label="Dézoomer">−</button>
+          <input type="range" id="zoomSlider" min="0.65" max="2.2" step="0.01" value="1.0" aria-label="Niveau de zoom" />
+          <button class="zoom-step" id="zoomInBtn" aria-label="Zoomer">+</button>
+          <span class="zoom-label" id="zoomLabel">100%</span>
+        </div>
+      </footer>
+    </section>
+
+    <div class="aurora-divider" aria-hidden="true"></div>
+
+    <!-- Right Pane: Project Cards -->
+    <main class="projects-pane" id="projectsPane">
+      <div class="projects-header">
+        <div>
+          <h1>Altitude</h1>
+          <p class="subtitle">Gravis ta vie · Objectifs 2027</p>
+        </div>
+        <div class="overall-pill" id="overallPill">0%</div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-pill">
+          <span class="stat-val" id="statProjects">0</span>
+          <span class="stat-lbl">Objectifs</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-val" id="statSteps">0/0</span>
+          <span class="stat-lbl">Étapes</span>
+        </div>
+        <div class="stat-pill gold">
+          <span class="stat-val" id="statCamps">0</span>
+          <span class="stat-lbl">Camps</span>
+        </div>
+      </div>
+
+      <div class="filter-row" role="tablist" aria-label="Filtrer les objectifs">
+        <button class="filter-chip active" data-filter="all" role="tab">Tous</button>
+        <button class="filter-chip" data-filter="active" role="tab">En cours</button>
+        <button class="filter-chip" data-filter="camps" role="tab">Camps</button>
+      </div>
+
+      <div class="projects-list" id="projectsList"></div>
+
+      <button class="fab" id="newProjectBtn" aria-label="Nouvel objectif">
+        <span>＋</span>
+        <span class="fab-label">Nouvel objectif</span>
+      </button>
+    </main>
+  </div>
+
+  <!-- Create / Edit Project Modal -->
+  <div class="modal-backdrop hidden" id="projectModal" role="dialog" aria-modal="true" aria-labelledby="projectModalTitle">
+    <div class="modal-card">
+      <h2 id="projectModalTitle">Nouvel objectif 2027</h2>
+      <form id="projectForm">
+        <input type="hidden" id="editProjectId" />
+        <label class="field">
+          <span>Nom du projet</span>
+          <input type="text" id="projectTitle" required placeholder="Ex. : Courir un semi-marathon" />
+        </label>
+        <label class="field">
+          <span>Description (optionnelle)</span>
+          <textarea id="projectDesc" rows="2" placeholder="Pourquoi cet objectif compte pour toi"></textarea>
+        </label>
+        <label class="field">
+          <span>Catégorie</span>
+          <select id="projectCategory">
+            <option value="Santé">Santé</option>
+            <option value="Carrière">Carrière</option>
+            <option value="Créativité">Créativité</option>
+            <option value="Apprentissage">Apprentissage</option>
+            <option value="Voyage">Voyage</option>
+            <option value="Finances">Finances</option>
+            <option value="Organisation">Organisation</option>
+          </select>
+        </label>
+        <div class="field">
+          <span>Couleur du campement</span>
+          <div class="color-swatches" id="colorSwatches"></div>
+        </div>
+        <label class="field" id="initialStepsWrap">
+          <span>Étapes initiales (1 par ligne)</span>
+          <textarea id="projectSteps" rows="3" placeholder="Définir mon plan&#10;Première séance"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn text" id="cancelProjectBtn">Annuler</button>
+          <button type="submit" class="btn primary">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Camp Souvenir Modal -->
+  <div class="modal-backdrop hidden" id="campModal" role="dialog" aria-modal="true" aria-labelledby="campModalTitle">
+    <div class="modal-card">
+      <div class="camp-modal-badge">▲ Campement</div>
+      <h2 id="campModalTitle">Souvenir</h2>
+      <p class="camp-modal-sub" id="campModalSub"></p>
+
+      <div class="souvenir-preview" id="souvenirPreview">
+        <span class="souvenir-empty">Aucune photo souvenir</span>
+      </div>
+
+      <div class="souvenir-actions">
+        <label class="btn tonal">
+          📷 Choisir une photo
+          <input type="file" id="campPhotoInput" accept="image/*" hidden />
+        </label>
+        <button type="button" class="btn text hidden" id="clearPhotoBtn">Retirer</button>
+      </div>
+
+      <label class="field">
+        <span>Date du campement</span>
+        <input type="date" id="campDateInput" />
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn gold" id="closeCampBtn">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
