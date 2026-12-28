@@ -53,6 +53,7 @@ class MountainGLRenderer(
     private val sky = MountainSky()
     private val eagle = MountainEagle()
     private val details = MountainDetails()
+    private val camp = MountainCamp()
 
     // Valeurs de météo lissées pour les fondus
     private var cover = -1f
@@ -216,6 +217,7 @@ class MountainGLRenderer(
         sky.reset()
         eagle.reset()
         details.reset()
+        camp.reset()
         uniforms.clear()
         frameCount = 0
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
@@ -476,6 +478,20 @@ class MountainGLRenderer(
             hikerYawRad = hikerYawRad,
             camps = st.camps
         )
+        camp.draw(
+            vp = vpMatrix,
+            time = elapsedSec,
+            daylight = d,
+            sun = Vec3(sunDirX, sunDirY, sunDirZ),
+            fog = bg,
+            fogNear = fogNear,
+            fogFar = fogFar,
+            cameraPos = Vec3(camX, camY, camZ),
+            camps = st.camps.mapIndexed { idx, item ->
+                val hex = if (item.colorHex != 0L) (item.colorHex and 0xFFFFFF).toInt() else campPalette[idx % campPalette.size]
+                Mountain3DEngine.trailPointAt((item.ratio - idx * 0.015f).coerceIn(0.1f, 0.92f)) to hex
+            }
+        )
         drawTrailRibbon(smoothedProgress, d)
         drawWaterPlane(bg, d)
         drawClouds(bg, d)
@@ -523,27 +539,11 @@ class MountainGLRenderer(
         GLES30.glBindVertexArray(rockVao)
         GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLES, 0, sceneData.rockMesh.vertexCount, sceneData.rockCount)
 
-        // Base camp tent
-        GLES30.glUniform1f(uInst, 0f)
-        setModelTRS(campBase.x - 3.5f, campBase.y + 1f, campBase.z, 0f, 0f, 0f, 2.2f, 2.4f, 2.2f)
-        GLES30.glUniformMatrix4fv(uModel, 1, false, modelMatrix, 0)
-        GLES30.glBindVertexArray(cone4Vao)
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, sceneData.unitCone4.vertexCount)
-
         // Hiker torso
         setModelTRS(hikerPos.x, hikerPos.y + 1.3f * 1.25f, hikerPos.z, 0f, hikerYawRad, 0f, 0.75f, 2.25f, 0.75f)
         GLES30.glUniformMatrix4fv(uModel, 1, false, modelMatrix, 0)
         GLES30.glBindVertexArray(cyl8Vao)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, sceneData.unitCylinder8.vertexCount)
-
-        // Completed camp tents
-        camps.forEachIndexed { idx, camp ->
-            val p = Mountain3DEngine.trailPointAt((camp.ratio - idx * 0.015f).coerceIn(0.1f, 0.92f))
-            setModelTRS(p.x + 2f, p.y + 1f, p.z, 0f, 0f, 0f, 2.0f, 2.2f, 2.0f)
-            GLES30.glUniformMatrix4fv(uModel, 1, false, modelMatrix, 0)
-            GLES30.glBindVertexArray(cone4Vao)
-            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, sceneData.unitCone4.vertexCount)
-        }
 
         GLES30.glBindVertexArray(0)
     }
@@ -672,25 +672,6 @@ class MountainGLRenderer(
         GLES30.glDrawElements(GLES30.GL_TRIANGLES, sceneData.flagIndexCount, GLES30.GL_UNSIGNED_SHORT, 0)
         GLES30.glEnable(GLES30.GL_CULL_FACE)
 
-        // 5. Base Camp (tent, flame, cat)
-        drawSolid(cone4Vao, sceneData.unitCone4, 0xE0A020, campBase.x - 3.5f, campBase.y + 1f, campBase.z, 0f, 0f, 0f, 2.2f, 2.4f, 2.2f)
-        // Campfire flame with emissive glow
-        val flameScaleY = 1.6f * (1f + sin(elapsedSec * 11f) * 0.2f)
-        val emissiveFlame = Mountain3DEngine.srgbHexToLinear(0xFF5A00)
-        GLES30.glUniform3f(stEmissive, emissiveFlame.r * 1.4f, emissiveFlame.g * 1.4f, emissiveFlame.b * 1.4f)
-        drawSolid(cone7Vao, sceneData.unitCone7, 0xFF7A1A, campBase.x + 1.5f, campBase.y + 0.8f, campBase.z + 2f, 0f, 0f, 0f, 0.6f, flameScaleY, 0.6f)
-        GLES30.glUniform3f(stEmissive, 0f, 0f, 0f)
-
-        // Cat (chat)
-        val catX = campBase.x + 3.6f
-        val catY = campBase.y
-        val catZ = campBase.z + 1.2f
-        drawSolidIndexed(sphereVao, sceneData.unitSphere, 0x555560, catX, catY + 0.6f, catZ, 0f, 0f, 0f, 0.7f, 0.63f, 0.91f)
-        drawSolidIndexed(sphereVao, sceneData.unitSphere, 0x555560, catX, catY + 1.35f, catZ + 0.55f, 0f, 0f, 0f, 0.45f, 0.45f, 0.45f)
-        drawSolid(cone7Vao, sceneData.unitCone7, 0x555560, catX - 0.25f, catY + 1.85f, catZ + 0.55f, 0f, 0f, 0f, 0.16f, 0.35f, 0.16f)
-        drawSolid(cone7Vao, sceneData.unitCone7, 0x555560, catX + 0.25f, catY + 1.85f, catZ + 0.55f, 0f, 0f, 0f, 0.16f, 0.35f, 0.16f)
-        drawSolid(cyl6Vao, sceneData.unitCylinder6, 0x555560, catX, catY + 0.8f, catZ - 1.0f, 0f, 0f, sin(elapsedSec * 2f) * 0.5f, 0.11f, 1.4f, 0.11f)
-
         // 6. Hiker (moi)
         val hScale = 1.25f
         val sH = sin(hikerYawRad)
@@ -715,15 +696,6 @@ class MountainGLRenderer(
             GLES30.glBindVertexArray(sphereVao)
             GLES30.glDrawElements(GLES30.GL_TRIANGLES, sceneData.unitSphere.indexCount, GLES30.GL_UNSIGNED_SHORT, 0)
             GLES30.glUseProgram(standardProgram)
-        }
-
-        // 7. Completed goal camps (camps3d)
-        camps.forEachIndexed { idx, camp ->
-            val p = Mountain3DEngine.trailPointAt((camp.ratio - idx * 0.015f).coerceIn(0.1f, 0.92f))
-            val tentHex = if (camp.colorHex != 0L) (camp.colorHex and 0xFFFFFF).toInt() else campPalette[idx % campPalette.size]
-            drawSolid(cone4Vao, sceneData.unitCone4, tentHex, p.x + 2f, p.y + 1f, p.z, 0f, 0f, 0f, 2f, 2.2f, 2f)
-            drawSolid(cyl6Vao, sceneData.unitCylinder6, 0xDDDDDD, p.x - 0.5f, p.y + 2f, p.z, 0f, 0f, 0f, 0.08f, 4f, 0.08f)
-            drawSolid(boxVao, sceneData.unitBox, 0xD9481F, p.x + 0.2f, p.y + 3.6f, p.z, 0f, 0f, 0f, 1.4f, 0.8f, 0.1f)
         }
 
         GLES30.glBindVertexArray(0)

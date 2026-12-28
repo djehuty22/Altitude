@@ -336,6 +336,8 @@ fun AltitudeScreen(
             } else {
                 // Compact Phone Layout: Interactive Mountain hero on top + Project Cards & Habits below
                 var isMountainCollapsed by rememberSaveable { mutableStateOf(false) }
+                var isMountainHeightAnimating by remember { mutableStateOf(false) }
+
                 val configuration = LocalConfiguration.current
                 val screenHeight = configuration.screenHeightDp.dp
                 val targetMountainHeight = if (isMountainCollapsed) screenHeight * 0.40f else screenHeight * 0.75f
@@ -344,7 +346,11 @@ fun AltitudeScreen(
                     animationSpec = spring(
                         dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = Spring.StiffnessMediumLow
-                    )
+                    ),
+                    finishedListener = {
+                        isMountainHeightAnimating = false
+                    },
+                    label = "mountainHeight"
                 )
                 val listState = rememberLazyListState()
 
@@ -356,12 +362,17 @@ fun AltitudeScreen(
                             if (!isMountainExpanded) {
                                 if (delta < 0 && !isMountainCollapsed) {
                                     isMountainCollapsed = true
+                                    isMountainHeightAnimating = true
                                     return available
                                 } else if (delta > 0 && isMountainCollapsed) {
                                     if (!listState.canScrollBackward) {
                                         isMountainCollapsed = false
+                                        isMountainHeightAnimating = true
                                         return available
                                     }
+                                }
+                                if (isMountainHeightAnimating) {
+                                    return available
                                 }
                             }
                             return Offset.Zero
