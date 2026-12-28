@@ -55,7 +55,9 @@ import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -85,6 +87,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -93,6 +96,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
 import com.example.altitude.R
 import androidx.compose.ui.platform.LocalDensity
@@ -693,17 +697,30 @@ private fun ProjectsPane(
                     ),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Altitude & Progress Card Banner
+                // Altimètre & Dashboard Expédition Premium
+                val remainingMeters = (4810 - state.altitudeMeters).coerceAtLeast(0)
+                val primaryColor = MaterialTheme.colorScheme.primary
+
                 Surface(
                     shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                CampGold.copy(alpha = 0.55f),
+                                primaryColor.copy(alpha = 0.45f)
+                            )
+                        )
+                    ),
+                    shadowElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        // Header Row: Altimeter Instrument + Progress Badge + Archive Button
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -711,73 +728,160 @@ private fun ProjectsPane(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                                    modifier = Modifier.size(40.dp)
+                                // Circular Progress Gauge (Ring with percentage inside)
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.size(48.dp)
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Terrain,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                }
-                                Column {
-                                    Text(
-                                        text = "${formatAltitude(state.altitudeMeters)} m d'altitude",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                    CircularProgressIndicator(
+                                        progress = { 1f },
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        strokeWidth = 4.dp,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    CircularProgressIndicator(
+                                        progress = { state.overallProgress.coerceIn(0f, 1f) },
+                                        color = CampGold,
+                                        strokeWidth = 4.dp,
+                                        trackColor = Color.Transparent,
+                                        strokeCap = StrokeCap.Round,
+                                        modifier = Modifier.fillMaxSize()
                                     )
                                     Text(
-                                        text = "${state.activeSeason?.name ?: "Expédition 2027"} • Sommet 4 810 m",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = "${(state.overallProgress * 100).roundToInt()}%",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 11.sp,
+                                            color = CampGold
+                                        )
+                                    )
+                                }
+
+                                Column {
+                                    Row(
+                                        verticalAlignment = Alignment.Bottom,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (state.altitudeMeters == 0) {
+                                            Text(
+                                                text = "Pied de la Montagne",
+                                                style = MaterialTheme.typography.titleLarge.copy(
+                                                    fontWeight = FontWeight.Black,
+                                                    fontSize = 18.sp,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            )
+                                            Text(
+                                                text = "0 m",
+                                                style = MaterialTheme.typography.titleSmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = CampGold
+                                                ),
+                                                modifier = Modifier.padding(bottom = 2.dp)
+                                            )
+                                        } else {
+                                            Text(
+                                                text = formatAltitude(state.altitudeMeters),
+                                                style = MaterialTheme.typography.titleLarge.copy(
+                                                    fontWeight = FontWeight.Black,
+                                                    fontSize = 20.sp,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            )
+                                            Text(
+                                                text = "m",
+                                                style = MaterialTheme.typography.titleSmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = CampGold
+                                                ),
+                                                modifier = Modifier.padding(bottom = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = if (remainingMeters > 0) {
+                                            if (state.altitudeMeters == 0) "Prêt pour la première ascension (4 810 m)"
+                                            else "Reste ${formatAltitude(remainingMeters)} m avant le sommet"
+                                        } else {
+                                            "🎉 Sommet 4 810 m atteint !"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = if (remainingMeters == 0) CampGold else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            IconButton(
+                                onClick = {
+                                    haptic()
+                                    onOpenExpeditionDialog()
+                                },
+                                modifier = Modifier.size(38.dp)
                             ) {
-                                Text(
-                                    text = "${(state.overallProgress * 100).roundToInt()}%",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                Icon(
+                                    imageVector = Icons.Rounded.Archive,
+                                    contentDescription = "Expéditions & Sauvegarde JSON",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(21.dp)
                                 )
-                                IconButton(
-                                    onClick = {
-                                        haptic()
-                                        onOpenExpeditionDialog()
-                                    },
-                                    modifier = Modifier.size(34.dp)
+                            }
+                        }
+
+                        // Gradient Progress Gauge Bar
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(state.overallProgress.coerceIn(0f, 1f))
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(primaryColor, CampGold)
+                                        )
+                                    )
+                            )
+                        }
+
+                        // Elevation Milestones Row (0m -> 1 500m -> 3 000m -> 4 810m)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(0 to "Départ", 1500 to "Camp I", 3000 to "Camp II", 4810 to "Sommet").forEach { (elevation, name) ->
+                                val reached = state.altitudeMeters >= elevation
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Archive,
-                                        contentDescription = "Expéditions & Sauvegarde JSON",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(19.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(if (reached) CampGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                                    )
+                                    Text(
+                                        text = "$name (${elevation}m)",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.sp,
+                                            fontWeight = if (reached) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (reached) CampGold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                        )
                                     )
                                 }
                             }
                         }
-
-                        LinearProgressIndicator(
-                            progress = { state.overallProgress.coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
                     }
                 }
 
@@ -1182,41 +1286,55 @@ private fun StatPill(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = color.copy(alpha = 0.10f),
-        modifier = modifier.border(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
             width = 1.dp,
-            color = color.copy(alpha = 0.25f),
-            shape = RoundedCornerShape(16.dp)
-        )
+            color = color.copy(alpha = 0.35f)
+        ),
+        shadowElevation = 1.dp,
+        modifier = modifier
     ) {
-        Column(
+        Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(color.copy(alpha = 0.16f))
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = color,
-                    modifier = Modifier.size(15.dp)
-                )
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    modifier = Modifier.size(16.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+
+            Column {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+                    maxLines = 1
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = color
+                    ),
+                    maxLines = 1
+                )
+            }
         }
     }
 }

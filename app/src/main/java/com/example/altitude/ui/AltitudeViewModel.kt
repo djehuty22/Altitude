@@ -38,7 +38,7 @@ data class AltitudeUiState(
     val archivedSeasons: List<SeasonEntity> = emptyList(),
     val archivedSeasonProjects: List<ProjectWithSteps> = emptyList(),
     val overallProgress: Float = 0f,
-    val altitudeMeters: Int = 1200,
+    val altitudeMeters: Int = 0,
     val completedProjectsCount: Int = 0,
     val totalStepsCount: Int = 0,
     val completedStepsCount: Int = 0,
@@ -618,7 +618,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
     )
 
     companion object {
-        const val BASE_ALTITUDE_M = 1200
+        const val BASE_ALTITUDE_M = 0
         const val SUMMIT_ALTITUDE_M = 4810
     }
 
