@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="100dp"
+    android:viewportWidth="200"
+    android:viewportHeight="100">
+    <!-- Background mountain range silhouette -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M0,100 L35,50 L65,70 L115,20 L155,60 L200,30 L200,100 Z" />
+    <!-- Snow caps highlight -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.5"
+        android:pathData="M115,20 L127,36 L120,40 L132,50 L115,42 Z" />
+</vector>

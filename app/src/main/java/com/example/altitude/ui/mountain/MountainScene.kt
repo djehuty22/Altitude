@@ -122,6 +122,7 @@ fun MountainScene(
     onTimeModeChange: (TimeMode) -> Unit,
     onNextQuote: () -> Unit,
     onToggleQuotes: () -> Unit,
+    zoom: Float = 1.0f,
     isExpanded: Boolean = false,
     onToggleExpand: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -140,6 +141,7 @@ fun MountainScene(
     var forcedWeather by remember { mutableStateOf<Weather?>(null) }
     var weatherMenuExpanded by remember { mutableStateOf(false) }
     var meteorToken by remember { mutableStateOf(0) }
+    var gooseToken by remember { mutableStateOf(0) }
     val weather = forcedWeather ?: liveWeather ?: defaultWeather(atmosphere.hour)
     var timeMenuExpanded by remember { mutableStateOf(false) }
     var zenMenuExpanded by remember { mutableStateOf(false) }
@@ -173,13 +175,15 @@ fun MountainScene(
         }
     }
 
-    val renderState by remember(overallProgress, atmosphere.hour, completedProjects, weather, meteorToken) {
+    val renderState by remember(overallProgress, atmosphere.hour, completedProjects, weather, meteorToken, gooseToken, zoom) {
         derivedStateOf {
             MountainRenderState(
                 progress = overallProgress.coerceIn(0f, 1f),
                 weather = weather,
                 meteorToken = meteorToken,
+                gooseToken = gooseToken,
                 hour = atmosphere.hour,
+                zoom = zoom,
                 camps = completedProjects.map { (item, frac) ->
                     CampRenderInfo(
                         projectId = item.project.id,
@@ -312,6 +316,13 @@ fun MountainScene(
                                 }
                             )
                         }
+                        DropdownMenuItem(
+                            text = { Text("Voir les oies") },
+                            onClick = {
+                                gooseToken++
+                                weatherMenuExpanded = false
+                            }
+                        )
                         DropdownMenuItem(
                             text = { Text("Lancer des météores") },
                             onClick = {

@@ -205,6 +205,7 @@ object MountainMeshBuilder {
 
     // Feuillus : mêmes couleurs selon la saison que sur le web
     private fun buildLeafTree(): MeshBuffer {
+        if (Mountain3DEngine.isWinter) return buildBareTree()
         val month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH)
         val low = if (Mountain3DEngine.isWinter) 0x8D8A86 else if (Mountain3DEngine.isAutumn) 0xC8701F else 0x4F7A35
         val high = if (Mountain3DEngine.isWinter) 0xAAA8A5 else if (Mountain3DEngine.isAutumn) 0xD9A62C else 0x638C3C
@@ -214,6 +215,64 @@ object MountainMeshBuilder {
         appendConeFlat(out, 1.25f, 1.4f, 7, 2.7f, Mountain3DEngine.srgbHexToLinear(high))
         val arr = out.toFloatArray()
         return MeshBuffer(toFloatBuffer(arr), null, arr.size / 9, 0, 9)
+    }
+
+    // Feuillu d'hiver : tronc et branches nues, avec un peu de neige dessus
+    private fun buildBareTree(): MeshBuffer {
+        val out = ArrayList<Float>(2048)
+        val bark = Mountain3DEngine.srgbHexToLinear(0x2E1D12)
+        val snow = Mountain3DEngine.COLOR_SNOW
+        appendBranch(out, Vec3(0f, -0.1f, 0f), Vec3(0f, 2.3f, 0f), 0.22f, 0.11f, bark)
+        appendBranch(out, Vec3(0f, 2.3f, 0f), Vec3(0.1f, 3.5f, -0.05f), 0.11f, 0.03f, bark)
+        // (hauteur de départ, bout de la branche)
+        val branches = listOf(
+            1.3f to Vec3(1.15f, 2.3f, 0.2f),
+            1.6f to Vec3(-1.05f, 2.5f, -0.4f),
+            1.9f to Vec3(0.2f, 2.8f, 1.0f),
+            2.2f to Vec3(-0.3f, 3.2f, -0.9f),
+            2.5f to Vec3(0.75f, 3.4f, -0.3f),
+            2.7f to Vec3(-0.7f, 3.5f, 0.35f)
+        )
+        for ((startY, end) in branches) {
+            val start = Vec3(0f, startY, 0f)
+            appendBranch(out, start, end, 0.13f, 0.05f, bark)
+            // Brindille à mi-chemin
+            val middle = start + (end - start) * 0.55f
+            appendBranch(out, middle, middle + Vec3(end.z * 0.3f, 0.55f, -end.x * 0.3f), 0.07f, 0.03f, bark)
+            // Juste une touche de neige près du bout
+            val lift = Vec3(0f, 0.09f, 0f)
+            val snowStart = start + (end - start) * 0.78f
+            appendBranch(out, snowStart + lift, end + lift * 0.7f, 0.04f, 0.015f, snow)
+        }
+        val arr = out.toFloatArray()
+        return MeshBuffer(toFloatBuffer(arr), null, arr.size / 9, 0, 9)
+    }
+
+    // Tube à trois faces entre deux points
+    private fun appendBranch(out: MutableList<Float>, from: Vec3, to: Vec3, r0: Float, r1: Float, color: LinearRgb) {
+        val axis = (to - from).normalized()
+        val helper = if (kotlin.math.abs(axis.y) > 0.9f) Vec3(1f, 0f, 0f) else Vec3(0f, 1f, 0f)
+        val u = axis.cross(helper).normalized()
+        val v = axis.cross(u)
+        fun ring(i: Int): Vec3 {
+            val angle = i / 3f * 2f * PI.toFloat()
+            return u * cos(angle) + v * sin(angle)
+        }
+        for (i in 0 until 3) {
+            val a = ring(i)
+            val b = ring(i + 1)
+            val normal = (a + b).normalized()
+            val p0 = from + a * r0
+            val p1 = from + b * r0
+            val p2 = to + a * r1
+            val p3 = to + b * r1
+            pushVertexPNC(out, p0, normal, color)
+            pushVertexPNC(out, p1, normal, color)
+            pushVertexPNC(out, p2, normal, color)
+            pushVertexPNC(out, p1, normal, color)
+            pushVertexPNC(out, p3, normal, color)
+            pushVertexPNC(out, p2, normal, color)
+        }
     }
 
     // Chaîne de montagnes : anneau irrégulier et deuxième rangée plus pâle

@@ -9,6 +9,7 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/** Point ou direction en 3D (x : est-ouest, y : hauteur, z : nord-sud). */
 data class Vec3(val x: Float, val y: Float, val z: Float) {
     operator fun minus(o: Vec3) = Vec3(x - o.x, y - o.y, z - o.z)
     operator fun plus(o: Vec3) = Vec3(x + o.x, y + o.y, z + o.z)
@@ -26,6 +27,7 @@ data class Vec3(val x: Float, val y: Float, val z: Float) {
     }
 }
 
+/** Couleur en espace linéaire, chaque canal de 0 à 1. */
 data class LinearRgb(val r: Float, val g: Float, val b: Float) {
     fun lerp(other: LinearRgb, t: Float): LinearRgb {
         val u = t.coerceIn(0f, 1f)
@@ -39,6 +41,7 @@ data class LinearRgb(val r: Float, val g: Float, val b: Float) {
     operator fun times(s: Float) = LinearRgb(r * s, g * s, b * s)
 }
 
+/** Point 3D projeté à l'écran, pour l'aperçu Compose. */
 data class ProjectedPoint(
     val x: Float,
     val y: Float,
@@ -46,6 +49,7 @@ data class ProjectedPoint(
     val scale: Float
 )
 
+/** Triangle du maillage simplifié de l'aperçu. */
 data class TerrainTriangle(
     val a: Vec3,
     val b: Vec3,
@@ -56,22 +60,26 @@ data class TerrainTriangle(
     val color: LinearRgb
 )
 
+/** Sapin de l'aperçu : position du pied et taille. */
 data class PineTree3D(val base: Vec3, val scale: Float)
 
+/** Calculs du paysage : relief, sentier, couleurs, saisons et projection. */
 object Mountain3DEngine {
+    // Dimensions du monde. HALF_SPAN est la demi-largeur du terrain central.
     const val WORLD_SIZE = 260f
     const val HALF_SPAN = 130f
+    // Tout terrain sous cette hauteur est recouvert d'eau (lacs)
     const val WATER_LEVEL = -0.4f
     const val LOOK_AT_Y = 18f
 
-    // Exact linear-space colors from monde()
+    // Couleurs de base du paysage
     val COLOR_FOREST = srgbHexToLinear(0x2F4A2C)
     val COLOR_MEADOW = srgbHexToLinear(0x66733F)
     val COLOR_ROCK = srgbHexToLinear(0x6E665E)
     val COLOR_SNOW = srgbHexToLinear(0xF2F6FA)
     val COLOR_LAKE = srgbHexToLinear(0x2D6680)
 
-    // Preview / fallback mesh resolution (full OpenGL renderer uses 200x200)
+    // Résolution du maillage de l'aperçu (OpenGL utilise 200 x 200)
     const val PREVIEW_GRID_SIZE = 44
 
     val triangles: List<TerrainTriangle> by lazy { buildPreviewMesh() }
@@ -80,6 +88,7 @@ object Mountain3DEngine {
     val summitPoint: Vec3 by lazy { trailPointAt(1f) }
     val baseCampPoint: Vec3 by lazy { trailPointAt(0f) }
 
+    /** Valeur pseudo-aléatoire de 0 à 1, toujours la même pour un même (x, z). */
     fun hs(x: Double, z: Double): Double {
         val s = sin(x * 127.1 + z * 311.7) * 43758.5453
         return s - floor(s)
@@ -87,6 +96,7 @@ object Mountain3DEngine {
 
     fun hsF(x: Float, z: Float): Float = hs(x.toDouble(), z.toDouble()).toFloat()
 
+    /** Bruit lissé : interpolation entre les valeurs aléatoires des coins. */
     fun nz(x: Double, z: Double): Double {
         val i = floor(x)
         val j = floor(z)
@@ -103,6 +113,7 @@ object Mountain3DEngine {
         return l0 + (l1 - l0) * b
     }
 
+    /** Somme de 5 couches de bruit : de grandes formes, puis de fins détails. */
     fun fbm(x: Double, z: Double): Double {
         var s = 0.0
         var a = 0.5
@@ -119,9 +130,7 @@ object Mountain3DEngine {
 
     fun fbmF(x: Float, z: Float): Float = fbm(x.toDouble(), z.toDouble()).toFloat()
 
-    /**
-     * Exact terrain height function H(x, z) from monde().
-     */
+    /** Hauteur du sol en (x, z) : montagne centrale, vallée à lacs, puis chaînes au loin. */
     fun heightAt(x: Float, z: Float): Float {
         val dx = x.toDouble()
         val dz = z.toDouble()
@@ -142,9 +151,7 @@ object Mountain3DEngine {
         return if (d > 100.0) maxOf(core, rangeHeight(x, z)) else core
     }
 
-    /**
-     * Exact smooth spiral trail chemin(t) from monde().
-     */
+    /** Sentier en spirale : t = 0 au camp de base, t = 1 au sommet. */
     fun trailPointAt(t: Float): Vec3 {
         val u = t.coerceIn(0f, 1f)
         val a = 0.9f + u * 5.2f
@@ -154,6 +161,7 @@ object Mountain3DEngine {
         return Vec3(x, heightAt(x, z) + 0.5f, z)
     }
 
+    /** Direction du sentier en t, pour orienter le randonneur. */
     fun trailTangentAt(t: Float): Vec3 {
         val e = 0.008f
         val p0 = trailPointAt((t - e).coerceIn(0f, 1f))
@@ -161,6 +169,7 @@ object Mountain3DEngine {
         return (p1 - p0).normalized()
     }
 
+    /** Transition douce de 0 à 1 lorsque x passe de minVal à maxVal. */
     fun smoothstep(x: Float, minVal: Float, maxVal: Float): Float {
         if (x <= minVal) return 0f
         if (x >= maxVal) return 1f
@@ -168,22 +177,28 @@ object Mountain3DEngine {
         return t * t * (3f - 2f * t)
     }
 
+    /** Vallée, collines et deux rangées de montagnes, selon la distance r au centre. */
     fun rangeHeight(x: Float, z: Float): Float {
         val r = hypot(x.toDouble(), z.toDouble()).toFloat()
         val a = kotlin.math.atan2(-z, x)
+        // Fond de vallée : les creux deviennent des lacs
         val valley = Mountain3DEngine.fbmF(x * 0.075f, z * 0.075f) * 14f - 5.3f
+        // Montée de la deuxième rangée entre r = 125 et 200, puis redescente
         val rise = Mountain3DEngine.smoothstep(r, 125f, 200f) * (1f - 0.6f * Mountain3DEngine.smoothstep(r, 250f, 295f))
         val irregular = 0.3f + 1.15f * Mountain3DEngine.smoothstep(
             Mountain3DEngine.fbmF(kotlin.math.cos(a) * 2.4f + 5f, kotlin.math.sin(a) * 2.4f), 0.3f, 0.66f)
-        val crest = 1f - kotlin.math.abs(2f * Mountain3DEngine.fbmF(x * 0.022f + 31f, z * 0.022f) - 1f)
+        // Bruit plus large et plus lisse : pentes moins abruptes
+        val ridgeNoise = (nz(x * 0.015 + 31.0, z * 0.015) * 0.8 + nz(x * 0.035, z * 0.035 + 9.0) * 0.2).toFloat()
+        val crest = 1f - kotlin.math.abs(2f * ridgeNoise - 1f)
         // Collines qui comblent l'espace entre la montagne et les crêtes
         val foothills = Mountain3DEngine.smoothstep(r, 100f, 135f) * (1f - Mountain3DEngine.smoothstep(r, 185f, 230f)) *
             (3f + Mountain3DEngine.fbmF(x * 0.045f + 17f, z * 0.045f) * 16f)
-        var h = valley + foothills + rise * irregular * (5f + crest * crest * crest * 30f)
+        var h = valley + foothills + rise * irregular * (5f + crest.pow(1.7f) * 39f)
+        // Dernière rangée : augmenter 125f pour des sommets plus hauts
         if (r > 310f) {
             val v = (r - 310f) / 85f
             val peak = Mountain3DEngine.fbmF(kotlin.math.cos(a) * 7f + 11f, kotlin.math.sin(a) * 7f)
-            h += kotlin.math.sin(v * PI.toFloat()) * (8f + 75f * peak * peak)
+            h += kotlin.math.sin(v * PI.toFloat()) * (14f + 125f * peak * peak)
         }
         return h
     }
@@ -193,9 +208,7 @@ object Mountain3DEngine {
     val isWinter = month == java.util.Calendar.DECEMBER || month <= java.util.Calendar.MARCH
     val isAutumn = month == java.util.Calendar.SEPTEMBER || month == java.util.Calendar.OCTOBER
 
-    /**
-     * Exact terrain biome vertex coloring from monde() in linear RGB.
-     */
+    /** Couleur du sol selon la hauteur, la pente, la saison et les rivages. */
     fun terrainColor(x: Float, y: Float, z: Float, normalY: Float): LinearRgb {
         val n = fbmF(x * 0.25f, z * 0.25f)
         var c = COLOR_FOREST.lerp(COLOR_MEADOW, n)
@@ -221,6 +234,7 @@ object Mountain3DEngine {
         return c * detail
     }
 
+    /** Convertit une couleur hexadécimale (0xRRGGBB) en espace linéaire. */
     fun srgbHexToLinear(hex: Int): LinearRgb {
         fun ch(v: Int): Float {
             val s = v / 255f
@@ -233,15 +247,14 @@ object Mountain3DEngine {
         )
     }
 
+    /** Conversion inverse : canal linéaire vers une valeur d'écran de 0 à 255. */
     fun linearToSrgbByte(v: Float): Int {
         val c = v.coerceIn(0f, 1f)
         val s = if (c <= 0.0031308f) c * 12.92f else 1.055f * c.pow(1f / 2.4f) - 0.055f
         return (s * 255f).toInt().coerceIn(0, 255)
     }
 
-    /**
-     * Software perspective projection matching monde()'s camera for Compose Preview fallback.
-     */
+    /** Projection 3D vers 2D, utilisée seulement par l'aperçu Compose. */
     fun project(
         point: Vec3,
         yawDeg: Float,
@@ -258,7 +271,7 @@ object Mountain3DEngine {
         val camX = sin(ang) * horizDist
         val camZ = cos(ang) * horizDist
 
-        // Forward, right, up basis looking slightly higher so summit flag clears top quote card
+        // Axes de la caméra, visée un peu haute pour dégager le drapeau
         val lookY = LOOK_AT_Y + 4f
         val forward = Vec3(-camX, lookY - camY, -camZ).normalized()
         val right = forward.cross(Vec3(0f, 1f, 0f)).normalized()
@@ -281,6 +294,7 @@ object Mountain3DEngine {
         )
     }
 
+    /** Maillage allégé pour l'aperçu dans Android Studio. */
     private fun buildPreviewMesh(): List<TerrainTriangle> {
         val span = 82f
         val grid = PREVIEW_GRID_SIZE
@@ -317,6 +331,7 @@ object Mountain3DEngine {
         return list
     }
 
+    /** Calcule la normale et la couleur d'un triangle. */
     private fun createPreviewTriangle(a: Vec3, b: Vec3, c: Vec3): TerrainTriangle {
         var n = (b - a).cross(c - a).normalized()
         if (n.y < 0f) n = n * -1f
@@ -326,9 +341,11 @@ object Mountain3DEngine {
         return TerrainTriangle(a, b, c, n, avgH, center, color)
     }
 
+    /** Points le long du sentier, pour le tracer. */
     private fun buildTrailPoints(segments: Int): List<Vec3> =
         (0..segments).map { i -> trailPointAt(i.toFloat() / segments.toFloat()) }
 
+    /** Place les sapins de l'aperçu, hors de l'eau et loin du camp. */
     private fun buildPreviewTrees(): List<PineTree3D> {
         val result = ArrayList<PineTree3D>(220)
         var i = 0

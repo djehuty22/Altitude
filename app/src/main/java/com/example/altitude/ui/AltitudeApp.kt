@@ -281,6 +281,7 @@ fun AltitudeScreen(
                             onTimeModeChange = onTimeModeChange,
                             onNextQuote = onNextQuote,
                             onToggleQuotes = onToggleQuotes,
+                            zoom = state.zoom,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .windowInsetsPadding(WindowInsets.navigationBars)
@@ -396,6 +397,7 @@ fun AltitudeScreen(
                             onTimeModeChange = onTimeModeChange,
                             onNextQuote = onNextQuote,
                             onToggleQuotes = onToggleQuotes,
+                            zoom = state.zoom,
                             isExpanded = isMountainExpanded,
                             onToggleExpand = { isMountainExpanded = !isMountainExpanded },
                             modifier = Modifier.fillMaxSize()
@@ -812,7 +814,16 @@ private fun ProjectsPane(
             )
         }
 
-        // Section 2: Mes camps (Collapsible with smooth animation)
+        // Section 2: Sac d'Équipement (Collapsible)
+        item(key = "backpack") {
+            EquipmentBackpackSection(
+                equipmentList = state.equipmentList,
+                unlockedCount = state.unlockedEquipmentCount,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+
+        // Section 3: Mes camps (Collapsible with smooth animation)
         item(key = "campsSection") {
             val campsChevronRotation by animateFloatAsState(
                 targetValue = if (isCampsCollapsed) 0f else 180f,

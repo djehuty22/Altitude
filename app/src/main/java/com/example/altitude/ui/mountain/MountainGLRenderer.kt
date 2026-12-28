@@ -35,7 +35,9 @@ data class MountainRenderState(
     val resetToken: Int = 0,
     val camps: List<CampRenderInfo> = emptyList(),
     val weather: Weather = Weather.CLEAR,
-    val meteorToken: Int = 0
+    val meteorToken: Int = 0,
+    val gooseToken: Int = 0,
+    val zoom: Float = 1.0f
 )
 
 class MountainGLRenderer(
@@ -49,6 +51,8 @@ class MountainGLRenderer(
 
     private var frameCount = 0
     private val sky = MountainSky()
+    private val eagle = MountainEagle()
+    private val details = MountainDetails()
 
     // Valeurs de météo lissées pour les fondus
     private var cover = -1f
@@ -210,6 +214,8 @@ class MountainGLRenderer(
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         sky.reset()
+        eagle.reset()
+        details.reset()
         uniforms.clear()
         frameCount = 0
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
@@ -258,6 +264,12 @@ class MountainGLRenderer(
         if (st.resetToken != lastResetToken) {
             lastResetToken = st.resetToken
             resetCamera()
+        }
+
+        // Smooth camera distance interpolation towards target render state zoom
+        val targetDist = (128f / st.zoom.coerceIn(0.6f, 2.5f)).coerceIn(35f, 160f)
+        if (!isInteracting) {
+            cameraDistance += (targetDist - cameraDistance) * (dt * 3.5f).coerceAtMost(1f)
         }
 
         // Apply user drag or gentle idle orbit matching monde()
@@ -373,22 +385,42 @@ class MountainGLRenderer(
         haloPosZ = hikerPos.z + hCos * 1.0f * hScale
         haloIntensity = (1f - d) * 0.4f
 
-        // Camera matching monde(): cam.fov = w < h ? 58 : 42
+        // Camera matching monde() with dynamic focus on hiker position when zoomed in
         val aspect = viewportW.toFloat() / viewportH.toFloat()
         val fov = if (viewportW < viewportH) 58f else 42f
         val dist = cameraDistance.coerceIn(35f, 160f)
         val pitchRad = pitchDeg.coerceIn(8f, 36f) * (PI.toFloat() / 180f)
-        val lookY = Mountain3DEngine.LOOK_AT_Y + 4f
-        camY = lookY + dist * sin(pitchRad)
+
+        // Smooth camera target blending toward hiker position during climb zoom
+        val zoomFocusFactor = ((128f - dist) / (128f - 65f)).coerceIn(0f, 1f)
+        val defaultLookX = 0f
+        val defaultLookY = Mountain3DEngine.LOOK_AT_Y + 4f
+        val defaultLookZ = 0f
+
+        val targetLookX = defaultLookX + (hikerPos.x - defaultLookX) * zoomFocusFactor
+        val targetLookY = defaultLookY + ((hikerPos.y + 1.8f) - defaultLookY) * zoomFocusFactor
+        val targetLookZ = defaultLookZ + (hikerPos.z - defaultLookZ) * zoomFocusFactor
+
+        // Smoothly rotate camera azimuth to face the hiker's side when zoomed in (even if behind mountain)
+        if (zoomFocusFactor > 0.05f && !isInteracting) {
+            val hikerAzimuth = atan2(hikerPos.x, hikerPos.z)
+            var angleDiff = (hikerAzimuth - currentYawRad) % (2f * PI.toFloat())
+            if (angleDiff > PI.toFloat()) angleDiff -= 2f * PI.toFloat()
+            if (angleDiff < -PI.toFloat()) angleDiff += 2f * PI.toFloat()
+
+            currentYawRad += angleDiff * (dt * 3.5f * zoomFocusFactor).coerceAtMost(1f)
+        }
+
+        camY = targetLookY + dist * sin(pitchRad)
         val horizDist = dist * cos(pitchRad)
-        camX = sin(currentYawRad) * horizDist
-        camZ = cos(currentYawRad) * horizDist
+        camX = targetLookX + sin(currentYawRad) * horizDist
+        camZ = targetLookZ + cos(currentYawRad) * horizDist
 
         Matrix.perspectiveM(projMatrix, 0, fov, aspect, 1f, 900f)
         Matrix.setLookAtM(
             viewMatrix, 0,
             camX, camY, camZ,
-            0f, lookY, 0f,
+            targetLookX, targetLookY, targetLookZ,
             0f, 1f, 0f
         )
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
@@ -424,6 +456,7 @@ class MountainGLRenderer(
         drawSkyDome(bg)
         drawStars((1f - d) * clearness)
         sky.drawAurora(vpMatrix, elapsedSec, (1f - d) * (0.2f + 0.65f * clearness))
+        details.drawStars(vpMatrix, elapsedSec, (1f - d) * clearness)
         if (st.meteorToken != lastMeteorToken) {
             lastMeteorToken = st.meteorToken
             nextShower = elapsedSec
@@ -447,6 +480,10 @@ class MountainGLRenderer(
         drawWaterPlane(bg, d)
         drawClouds(bg, d)
         drawCampPhotoSprites(st.camps)
+        details.drawSmoke(vpMatrix, elapsedSec, firePosX, firePosY, firePosZ, viewportH, d)
+        details.drawGeese(vpMatrix, elapsedSec, st.gooseToken, camX, camZ, d)
+        // L'aigle ne vole que le jour
+        if (d > 0.35f) eagle.draw(vpMatrix, elapsedSec, d)
         sky.drawSnow(vpMatrix, elapsedSec, snowAmount, viewportH)
         sky.drawRain(vpMatrix, elapsedSec, rainAmount)
     }
@@ -719,7 +756,9 @@ class MountainGLRenderer(
         GLES30.glUniform1f(uniformLoc(waterProgram, "uSunIntensity"), sunIntensity)
         GLES30.glUniform1f(uniformLoc(waterProgram, "uHemiIntensity"), hemiIntensity)
         GLES30.glUniform3f(uniformLoc(waterProgram, "uFogColor"), bg.r, bg.g, bg.b)
-        GLES30.glUniform2f(uniformLoc(waterProgram, "uWaveOffset"), elapsedSec * 0.01f, elapsedSec * 0.006f)
+        GLES30.glUniform2f(uniformLoc(waterProgram, "uWaveOffset"), if (Mountain3DEngine.isWinter) 0f else elapsedSec * 0.01f, if (Mountain3DEngine.isWinter) 0f else elapsedSec * 0.006f)
+        // Lacs gelés en hiver
+        GLES30.glUniform1f(uniformLoc(waterProgram, "uFrozen"), if (Mountain3DEngine.isWinter) 1f else 0f)
         GLES30.glUniform1f(uniformLoc(waterProgram, "uDayFactor"), d)
 
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -1482,6 +1521,7 @@ class MountainGLRenderer(
             uniform vec3 uFogColor;
             uniform vec2 uWaveOffset;
             uniform float uDayFactor;
+            uniform float uFrozen;
 
             out vec4 fragColor;
 
@@ -1499,11 +1539,12 @@ class MountainGLRenderer(
                 float hU = texture(uWaveMap, uv1 + vec2(0.0, 0.015)).r + texture(uWaveMap, uv2 + vec2(0.0, 0.015)).r * 0.5;
                 vec3 n = normalize(vec3((hL - hR) * 0.45, 1.0, (hD - hU) * 0.45));
 
+                n = normalize(mix(n, vec3(0.0, 1.0, 0.0), uFrozen * 0.85));
                 vec3 viewDir = normalize(uCamPos - vWorldPos);
                 float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);
 
                 // Base lake color #2d6680 in linear space
-                vec3 lakeCol = vec3(0.026, 0.133, 0.216);
+                vec3 lakeCol = mix(vec3(0.026, 0.133, 0.216), vec3(0.42, 0.62, 0.72), uFrozen);
                 vec3 lit = lakeCol * (0.25 + uHemiIntensity * 0.9);
 
                 float shadow = 1.0;
@@ -1521,7 +1562,7 @@ class MountainGLRenderer(
                 color = mix(color, uFogColor * (0.65 + uDayFactor * 0.35), clamp(fresnel * 0.68, 0.0, 0.72));
 
                 float camDist = length(uCamPos - vWorldPos);
-                float fogT = clamp((camDist - 120.0) / (330.0 - 120.0), 0.0, 1.0);
+                float fogT = clamp((camDist - 170.0) / (600.0 - 170.0), 0.0, 1.0);
                 color = mix(color, uFogColor, fogT);
 
                 color = acesToneMap(color);
