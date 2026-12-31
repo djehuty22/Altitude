@@ -223,17 +223,18 @@ fun MountainScene(
             )
         }
 
-        // Subtle bottom atmospheric gradient so camp chips stay legible
+        // Ultra-soft, minimal Alpine Mist Veil for a seamless 3D to UI transition
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(84.dp)
+                .height(44.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            Color(0xFF060C18).copy(alpha = 0.55f)
+                            Color(0xFF07101F).copy(alpha = 0.10f),
+                            Color(0xFF07101F).copy(alpha = 0.45f)
                         )
                     )
                 )

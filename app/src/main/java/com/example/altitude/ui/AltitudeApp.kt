@@ -342,6 +342,7 @@ fun AltitudeScreen(
                 var isMountainCollapsed by rememberSaveable { mutableStateOf(false) }
                 var isMountainHeightAnimating by remember { mutableStateOf(false) }
 
+                val view = LocalView.current
                 val configuration = LocalConfiguration.current
                 val screenHeight = configuration.screenHeightDp.dp
                 val targetMountainHeight = if (isMountainCollapsed) screenHeight * 0.40f else screenHeight * 0.75f
@@ -425,21 +426,67 @@ fun AltitudeScreen(
                                 .fillMaxWidth()
                                 .weight(1f)
                         ) {
+                            // Ridge Separation Line + Frosted Glass Pull Handle Grip (Languette Tactile d'Ancrage)
                             Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(1.dp)
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            colors = listOf(
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f),
-                                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.1f)
+                                    .height(20.dp)
+                            ) {
+                                // Glowing Neon Ridge Line
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                colors = listOf(
+                                                    Color.Transparent,
+                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                                    CampGold.copy(alpha = 0.65f),
+                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                                    Color.Transparent
+                                                )
                                             )
                                         )
-                                    )
-                            )
+                                )
+
+                                // Frosted Glass Pull Handle Badge
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f),
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        brush = Brush.horizontalGradient(
+                                            colors = listOf(
+                                                CampGold.copy(alpha = 0.45f),
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                            )
+                                        )
+                                    ),
+                                    shadowElevation = 3.dp,
+                                    modifier = Modifier
+                                        .clickable {
+                                            view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                                            isMountainCollapsed = !isMountainCollapsed
+                                            isMountainHeightAnimating = true
+                                        }
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(18.dp)
+                                                .height(3.dp)
+                                                .clip(CircleShape)
+                                                .background(CampGold.copy(alpha = 0.85f))
+                                        )
+                                    }
+                                }
+                            }
                             ProjectsPane(
                                 state = state,
                                 filteredProjects = filteredProjects,

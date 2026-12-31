@@ -34,7 +34,7 @@ class MountainCamp {
 
     fun draw(
         vp: FloatArray, time: Float, daylight: Float, sun: Vec3, fog: LinearRgb,
-        fogNear: Float, fogFar: Float, cameraPos: Vec3, camps: List<Pair<Vec3, Int>>
+        fogNear: Float, fogFar: Float, cameraPos: Vec3, camps: List<Pair<Vec3, Int>>, hiker: Vec3, hikerYaw: Float
     ) {
         if (program == 0) program = createProgram()
         size = 0
@@ -44,7 +44,10 @@ class MountainCamp {
         val fire = spot(1.5f, 2f)
 
         tent(Frame(spot(-3.8f, -0.6f), atan2(5.3f, 2.6f)), 0xE8962A, night)
-        backpack(Frame(spot(-1.3f, -1.9f), 0.5f))
+        // Le sac est porté par le randonneur
+        val hikerScale = 1.25f
+        val behind = Vec3(sin(hikerYaw), 0f, cos(hikerYaw)) * (-0.7f * hikerScale)
+        backpack(Frame(hiker + behind + Vec3(0f, 0.75f * hikerScale, 0f), hikerYaw + PI.toFloat(), 0.85f * hikerScale))
         woodPile(Frame(spot(1f, -2.6f), 0f))
         seat(spot(-0.6f, 3.6f), 0.45f, 2.4f)
         seat(spot(4.2f, 3.8f), -0.9f, 2f)
@@ -52,15 +55,14 @@ class MountainCamp {
         cat(Frame(spot(3.9f, 0.6f), atan2(-2.4f, 1.4f), 1.15f), time, daylight < 0.35f)
 
         for ((point, hex) in camps) {
-            val frame = Frame(ground(point.x + 1.6f, point.z), -0.4f, 0.72f)
-            tent(frame, hex, night)
-            campfire(Frame(ground(point.x + 2.4f, point.z + 2.2f), 0f, 0.55f), time, 1f)
-            // Mât et fanion qui flotte
-            val pole = ground(point.x - 0.6f, point.z)
-            cylinder(pole, pole + Vec3(0f, 4f, 0f), 0.08f, 0.06f, 5, 0xDDDDDD)
+            val pileFrame = Frame(ground(point.x + 1.6f, point.z), 0f)
+            cairn(pileFrame)
+            // Fanion planté au sommet du cairn, à la couleur du projet
+            val foot = pileFrame.at(0f, 2.4f, 0f)
+            val top = foot + Vec3(0f, 2.2f, 0f)
+            cylinder(foot, top, 0.06f, 0.05f, 5, 0xDDDDDD)
             val wave = sin(time * 4f + point.x) * 0.3f
-            val top = pole + Vec3(0f, 4f, 0f)
-            flat(top, top + Vec3(0f, -0.8f, 0f), top + Vec3(1.4f, -0.4f, wave), 0xD9481F, 0.15f)
+            flat(top, top + Vec3(0f, -0.75f, 0f), top + Vec3(1.3f, -0.38f, wave), hex, 0.15f)
         }
         render(vp, sun, daylight, fog, fogNear, fogFar, cameraPos, fire + Vec3(0f, 1.8f, 0f), time)
     }
@@ -97,11 +99,28 @@ class MountainCamp {
         for ((from, to) in ropes) cylinder(from, to, 0.025f, 0.025f, 3, 0xE8E0CC)
     }
 
+    /** Cairn : cinq pierres aplaties, de plus en plus petites. */
+    private fun cairn(f: Frame) {
+        val stones = listOf(0.95f to 0.4f, 0.75f to 1.05f, 0.56f to 1.6f, 0.4f to 2.02f, 0.27f to 2.33f)
+        stones.forEachIndexed { i, (r, y) ->
+            val shift = if (i % 2 == 0) -0.07f else 0.07f
+            blob(f.at(shift, y, 0f), r, r * 0.65f, r, if (i % 2 == 0) 0x6F6963 else 0x8A837B, 1)
+        }
+    }
+
+    private fun stoneRing(f: Frame) {
+        for (i in 0 until 10) {
+            val a = i * 0.628f
+            val r = (0.3f + (i % 3) * 0.05f) * f.scale
+            blob(f.at(cos(a) * 1.15f, 0.15f, sin(a) * 1.15f), r, r, r, 0x77706A, 0)
+        }
+    }
+
     private fun backpack(f: Frame) {
         box(f, 0f, 0.65f, 0f, 0.9f, 1.25f, 0.6f, 0x2F6F5E)
         box(f, 0f, 1.38f, 0f, 0.96f, 0.35f, 0.68f, 0x24574A)
         box(f, 0f, 0.45f, 0.4f, 0.6f, 0.5f, 0.2f, 0x24574A)
-        cylinder(f.at(-0.55f, 1.72f, 0f), f.at(0.55f, 1.72f, 0f), 0.24f, 0.24f, 9, 0xD9481F, 0xB83A15)
+        cylinder(f.at(-0.55f, 1.72f, 0f), f.at(0.55f, 1.72f, 0f), 0.24f * f.scale, 0.24f * f.scale, 9, 0xD9481F, 0xB83A15)
     }
 
     private fun woodPile(f: Frame) {
@@ -116,11 +135,7 @@ class MountainCamp {
     }
 
     private fun campfire(f: Frame, time: Float, force: Float) {
-        for (i in 0 until 10) {
-            val a = i * 0.628f
-            val r = (0.3f + (i % 3) * 0.05f) * f.scale
-            blob(f.at(cos(a) * 1.15f, 0.15f, sin(a) * 1.15f), r, r, r, 0x77706A, 0)
-        }
+        stoneRing(f)
         for (i in 0 until 4) {
             val a = i * 0.8f
             val x = cos(a) * 0.8f

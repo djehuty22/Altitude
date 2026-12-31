@@ -87,7 +87,7 @@ class AltitudeWidget : GlanceAppWidget() {
     }
 
     private companion object {
-        const val BASE_ALTITUDE_METERS = 1200
+        const val BASE_ALTITUDE_METERS = 0
         const val SUMMIT_ALTITUDE_METERS = 4810
     }
 }
@@ -154,15 +154,15 @@ private fun AltitudeWidgetContent(snapshot: WidgetSnapshot) {
         ) {
             Column {
                 Text(
-                    text = "${formatAltitude(snapshot.altitudeMeters)} m",
+                    text = if (snapshot.altitudeMeters == 0) "Pied de la Montagne 0m" else "${formatAltitude(snapshot.altitudeMeters)} m",
                     style = TextStyle(
                         color = colorProvider(Color.White),
-                        fontSize = 23.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     )
                 )
                 Text(
-                    text = "sur 4 810 m",
+                    text = if (snapshot.altitudeMeters == 0) "Prêt pour l'ascension (4 810 m)" else "Reste ${formatAltitude((4810 - snapshot.altitudeMeters).coerceAtLeast(0))} m avant le sommet",
                     style = TextStyle(color = colorProvider(WidgetMuted), fontSize = 10.sp)
                 )
             }

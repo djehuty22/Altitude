@@ -487,6 +487,8 @@ class MountainGLRenderer(
             fogNear = fogNear,
             fogFar = fogFar,
             cameraPos = Vec3(camX, camY, camZ),
+            hiker = hikerPos,
+            hikerYaw = hikerYawRad,
             camps = st.camps.mapIndexed { idx, item ->
                 val hex = if (item.colorHex != 0L) (item.colorHex and 0xFFFFFF).toInt() else campPalette[idx % campPalette.size]
                 Mountain3DEngine.trailPointAt((item.ratio - idx * 0.015f).coerceIn(0.1f, 0.92f)) to hex
@@ -578,6 +580,18 @@ class MountainGLRenderer(
         GLES30.glDisable(GLES30.GL_BLEND)
     }
 
+    private fun calculateMoonPhase(date: java.util.Calendar = java.util.Calendar.getInstance()): Float {
+        val year = date.get(java.util.Calendar.YEAR)
+        val month = date.get(java.util.Calendar.MONTH) + 1
+        val day = date.get(java.util.Calendar.DAY_OF_MONTH)
+        val c = (365.25 * (year + 4716)).toLong()
+        val e = (30.6001 * (if (month <= 2) month + 12 else month)).toLong()
+        val jd = c + e + day - 1524.5
+        val daysSinceNew = (jd - 2451549.5) % 29.53058770576
+        val phaseFraction = (daysSinceNew / 29.53058770576).toFloat()
+        return if (phaseFraction < 0) phaseFraction + 1f else phaseFraction
+    }
+
     private fun drawAstre(dir: Vec3, color: LinearRgb, isMoon: Boolean) {
         GLES30.glUseProgram(spriteProgram)
         val scale = if (isMoon) 5.4f else 9.0f
@@ -589,6 +603,22 @@ class MountainGLRenderer(
         GLES30.glUniform4f(uniformLoc(spriteProgram, "uColor"), color.r, color.g, color.b, 1f)
         GLES30.glBindVertexArray(sphereVao)
         GLES30.glDrawElements(GLES30.GL_TRIANGLES, sceneData.unitSphere.indexCount, GLES30.GL_UNSIGNED_SHORT, 0)
+
+        // Real Astronomical Moon Phase Shading (Croissant / Quartier / Pleine Lune)
+        if (isMoon) {
+            val phaseFraction = calculateMoonPhase()
+            val shadowOffsetFactor = cos(phaseFraction * 2f * PI.toFloat()) * 0.85f
+            if (abs(shadowOffsetFactor) > 0.05f) {
+                val shadowX = dir.x * 330f + shadowOffsetFactor * scale * 0.7f
+                val shadowY = dir.y * 330f
+                val shadowZ = dir.z * 330f
+                setModelTRS(shadowX, shadowY, shadowZ, 0f, 0f, 0f, scale * 0.98f, scale * 0.98f, scale * 0.98f)
+                Matrix.multiplyMM(tmpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+                GLES30.glUniformMatrix4fv(uniformLoc(spriteProgram, "uMVP"), 1, false, tmpMatrix, 0)
+                GLES30.glUniform4f(uniformLoc(spriteProgram, "uColor"), bgR * 0.92f, bgG * 0.92f, bgB * 0.92f, 0.98f)
+                GLES30.glDrawElements(GLES30.GL_TRIANGLES, sceneData.unitSphere.indexCount, GLES30.GL_UNSIGNED_SHORT, 0)
+            }
+        }
         GLES30.glBindVertexArray(0)
     }
 
@@ -680,9 +710,6 @@ class MountainGLRenderer(
         drawSolid(cyl8Vao, sceneData.unitCylinder8, 0xD9481F, hikerPos.x, hikerPos.y + 1.3f * hScale, hikerPos.z, 0f, hikerYawRad, 0f, 0.6f * hScale, 1.8f * hScale, 0.6f * hScale)
         // Head
         drawSolidIndexed(sphereVao, sceneData.unitSphere, 0xE8B995, hikerPos.x, hikerPos.y + 2.6f * hScale, hikerPos.z, 0f, hikerYawRad, 0f, 0.5f * hScale, 0.5f * hScale, 0.5f * hScale)
-        // Backpack (local 0, 1.5, -0.7)
-        drawSolid(boxVao, sceneData.unitBox, 0x26384A, hikerPos.x - sH * 0.7f * hScale, hikerPos.y + 1.5f * hScale, hikerPos.z - cH * 0.7f * hScale, 0f, hikerYawRad, 0f, 0.8f * hScale, 1.2f * hScale, 0.6f * hScale)
-
         // Headlamp glowing bulb (visible when d < 0.6)
         if (d < 0.6f) {
             GLES30.glUseProgram(spriteProgram)
