@@ -423,17 +423,17 @@ object MountainMeshBuilder {
     private fun buildRockInstances(): Pair<FloatBuffer, Int> {
         val list = ArrayList<FloatArray>(700)
         var i = 0
-        while (list.size < 700 && i < 9000) {
+        while (list.size < 400 && i < 9000) {
             val fi = i.toFloat()
             val x = (Mountain3DEngine.hsF(fi, 11f) - 0.5f) * 120f
             val z = (Mountain3DEngine.hsF(fi, 12f) - 0.5f) * 120f
             val y = Mountain3DEngine.heightAt(x, z)
             if (y > 8f && y < 40f) {
-                val scale = 0.3f + Mountain3DEngine.hsF(fi, 13f).pow(3f) * 1.6f
+                val scale = 0.4f + Mountain3DEngine.hsF(fi, 13f).pow(3f) * 1.6f
                 val idx = list.size.toFloat()
                 val m = FloatArray(16)
                 Matrix.setIdentityM(m, 0)
-                Matrix.translateM(m, 0, x, y + 0.2f * scale, z)
+                Matrix.translateM(m, 0, x, y - 0.35f * scale, z) // enfoncée dans la neige
                 Matrix.rotateM(m, 0, idx * (180f / PI.toFloat()), 1f, 0f, 0f)
                 Matrix.rotateM(m, 0, idx * 2.4f * (180f / PI.toFloat()), 0f, 1f, 0f)
                 Matrix.rotateM(m, 0, idx * 0.7f * (180f / PI.toFloat()), 0f, 0f, 1f)

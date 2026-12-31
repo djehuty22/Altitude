@@ -100,7 +100,7 @@ fun HabitTrackerSection(
     onOpenAddHabitDialog: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    var isCollapsed by rememberSaveable { mutableStateOf(false) }
+    var isCollapsed by rememberSaveable { mutableStateOf(true) }
     val view = LocalView.current
     val haptic: () -> Unit = remember {
         {

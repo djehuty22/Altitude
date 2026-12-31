@@ -9,7 +9,7 @@ import com.example.altitude.data.AltitudeDatabase
 import com.example.altitude.data.BackupManager
 import com.example.altitude.data.PhotoStorage
 import com.example.altitude.data.QuotesProvider
-import com.example.altitude.R
+import com.oddrelay.altitude.R
 import com.example.altitude.data.model.EquipmentItem
 import com.example.altitude.data.model.HabitEntity
 import com.example.altitude.data.model.ProjectEntity
@@ -21,7 +21,6 @@ import com.example.altitude.widget.AltitudeWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -83,6 +82,8 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
     private val _celebrationProjectId = MutableStateFlow<Long?>(null)
     private val _archivedSeasonProjects = MutableStateFlow<List<ProjectWithSteps>>(emptyList())
     private val _statusMessage = MutableStateFlow<String?>(null)
+    private val _newAchievements = MutableStateFlow<List<EquipmentItem>>(emptyList())
+    val newAchievements: StateFlow<List<EquipmentItem>> = _newAchievements
 
     private val _cameraState = combine(_zoom, _yawDegrees, _pitchDegrees, _timeMode, _realHour) { zoom, yaw, pitch, mode, hour ->
         CameraSnapshot(zoom, yaw, pitch, mode, hour)
@@ -123,7 +124,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             else -> 0f
         }
         val altitude = (BASE_ALTITUDE_M + overallProgress * (SUMMIT_ALTITUDE_M - BASE_ALTITUDE_M)).roundToInt()
-        val equipment = evaluateEquipment(
+        val evaluated = evaluateEquipment(
             projects = projects,
             habits = habits,
             overallProgress = overallProgress,
@@ -132,6 +133,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             realHour = cam.realHour,
             timeMode = cam.timeMode
         )
+        val equipment = applyUnlocks(evaluated)
 
         AltitudeUiState(
             projects = projects,
@@ -417,6 +419,22 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun triggerStepClimbZoomAndComplete(step: StepEntity) {
+        // Écriture séparée de l'animation : cocher une autre étape ne l'annule pas
+        viewModelScope.launch(Dispatchers.IO) {
+            delay(240L) // le temps du zoom, pour voir le randonneur grimper
+            dao.updateStep(step.copy(isCompleted = true))
+
+            val allSteps = dao.getStepsForProject(step.projectId)
+            if (allSteps.isNotEmpty() && allSteps.all { it.isCompleted }) {
+                val project = dao.getProjectById(step.projectId)
+                if (project != null && project.completedDate.isNullOrBlank()) {
+                    dao.updateCompletedDate(project.id, PhotoStorage.todayIsoDate())
+                }
+                _celebrationProjectId.value = step.projectId
+            }
+            updateWidget()
+        }
+
         climbZoomJob?.cancel()
         climbZoomJob = viewModelScope.launch(Dispatchers.Main) {
             // 1. Smooth zoom-in & camera alignment first
@@ -426,23 +444,6 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             for (i in 1..zoomInSteps) {
                 _zoom.value = startZoom + (targetZoomIn - startZoom) * (i.toFloat() / zoomInSteps)
                 delay(20)
-            }
-
-            // 2. Now that camera is focused on character, update step completion so character climbs!
-            withContext(Dispatchers.IO) {
-                val updated = step.copy(isCompleted = true)
-                dao.updateStep(updated)
-
-                val allSteps = dao.getStepsForProject(step.projectId)
-                val isNowComplete = allSteps.isNotEmpty() && allSteps.all { it.isCompleted }
-                if (isNowComplete) {
-                    val project = dao.getProjectById(step.projectId)
-                    if (project != null && project.completedDate.isNullOrBlank()) {
-                        dao.updateCompletedDate(project.id, PhotoStorage.todayIsoDate())
-                    }
-                    _celebrationProjectId.value = step.projectId
-                }
-                updateWidget()
             }
 
             // 3. Hold camera on character while climbing up trail
@@ -622,6 +623,43 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
         const val SUMMIT_ALTITUDE_M = 4810
     }
 
+    // Un succès obtenu reste acquis, avec sa date
+    private fun applyUnlocks(items: List<EquipmentItem>): List<EquipmentItem> {
+        // Au premier passage, les succès déjà mérités sont enregistrés sans annonce
+        val firstRun = !prefs.getBoolean("ach_initialized", false)
+        val today = PhotoStorage.todayIsoDate()
+        val editor = prefs.edit()
+        val fresh = mutableListOf<EquipmentItem>()
+
+        val result = items.map { item ->
+            val key = BackupManager.ACHIEVEMENT_PREFIX + item.id
+            val savedDate = prefs.getString(key, null)
+            val date = savedDate ?: if (item.isUnlocked) today else null
+            if (date == null) {
+                item
+            } else {
+                val unlocked = item.copy(
+                    isUnlocked = true,
+                    progress = 1f,
+                    progressLabel = "Débloqué !",
+                    unlockedDate = date
+                )
+                if (savedDate == null) {
+                    editor.putString(key, date)
+                    if (!firstRun) fresh.add(unlocked)
+                }
+                unlocked
+            }
+        }
+        editor.putBoolean("ach_initialized", true).apply()
+        if (fresh.isNotEmpty()) _newAchievements.value = _newAchievements.value + fresh
+        return result
+    }
+
+    fun dismissAchievement() {
+        _newAchievements.value = _newAchievements.value.drop(1)
+    }
+
     private fun evaluateEquipment(
         projects: List<ProjectWithSteps>,
         habits: List<HabitEntity>,
@@ -643,6 +681,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             id = "lighter",
             title = "Briquet Tempête 🌩️",
             requirementTitle = "Premier Feu",
+            unlockCondition = "Cocher une habitude une première fois",
             description = "Un briquet à alésage étanche capable d'allumer un feu par grand vent alpin.",
             iconResId = R.drawable.ic_equipment_lighter,
             isUnlocked = lUnlocked,
@@ -656,6 +695,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             id = "flask",
             title = "Gourde Isotherme 🧪",
             requirementTitle = "Hydratation des Cimes",
+            unlockCondition = "Tenir une série de 7 jours sur une habitude",
             description = "Garde ton thé chaud à plus de 4 000 mètres de dénivelé.",
             iconResId = R.drawable.ic_equipment_flask,
             isUnlocked = fUnlocked,
@@ -669,6 +709,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             id = "ice_axe",
             title = "Piolet en Titane ⛏️",
             requirementTitle = "Ascension Éclair",
+            unlockCondition = "Valider 5 étapes",
             description = "Taillé pour tailler la glace vive et gravir les sommets sans trembler.",
             iconResId = R.drawable.ic_equipment_ice_axe,
             isUnlocked = aUnlocked,
@@ -682,6 +723,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             id = "tent",
             title = "Tente de Haute Altitude ⛺",
             requirementTitle = "Premier Campement",
+            unlockCondition = "Compléter un premier objectif",
             description = "Abri renforcé résistant aux tempêtes de neige et aux blizzards alpins.",
             iconResId = R.drawable.ic_equipment_tent,
             isUnlocked = tUnlocked,
@@ -696,6 +738,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             id = "lantern",
             title = "Lanterne de Bivouac 🏮",
             requirementTitle = "Nuit Étoilée",
+            unlockCondition = "Ouvrir l'app la nuit (21 h à 6 h) ou cocher des habitudes 3 fois",
             description = "Éclaire ton campement sous les aurores boréales et le ciel nocturne.",
             iconResId = R.drawable.ic_equipment_lantern,
             isUnlocked = lanternUnlocked,
@@ -709,6 +752,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             id = "compass",
             title = "Boussole en Laiton 🧭",
             requirementTitle = "Guide des Sommets",
+            unlockCondition = "Créer 3 objectifs",
             description = "Indique toujours le vrai nord vers tes objectifs de vie.",
             iconResId = R.drawable.ic_equipment_compass,
             isUnlocked = cUnlocked,
@@ -722,6 +766,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             id = "crampons",
             title = "Crampons de Glace 🏔️",
             requirementTitle = "Franchisseur des 2 000m",
+            unlockCondition = "Atteindre 2 000 m d'altitude",
             description = "Offre une accroche imperturbable sur les glaciers vertigineux.",
             iconResId = R.drawable.ic_equipment_crampons,
             isUnlocked = crUnlocked,
@@ -735,6 +780,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             id = "rope",
             title = "Corde de Cordée 🪢",
             requirementTitle = "Gardien du Feu",
+            unlockCondition = "Tenir une série de 14 jours sur une habitude",
             description = "Symbole de solidité et d'engagement constant face à la montagne.",
             iconResId = R.drawable.ic_equipment_rope,
             isUnlocked = rUnlocked,
@@ -748,6 +794,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             id = "binoculars",
             title = "Jumelles d'Observatoire 🔭",
             requirementTitle = "Viseur de Sommet",
+            unlockCondition = "Compléter 3 objectifs",
             description = "Permet de scruter les prochains sommets à conquérir au loin.",
             iconResId = R.drawable.ic_equipment_binoculars,
             isUnlocked = bUnlocked,
@@ -761,6 +808,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             id = "summit_flag",
             title = "Drapeau de Légende 🚩",
             requirementTitle = "Conquérant du Sommet (4 810m)",
+            unlockCondition = "Valider toutes tes étapes (4 810 m)",
             description = "Le trophée suprême réservé à ceux qui atteignent le sommet absolu.",
             iconResId = R.drawable.ic_equipment_summit_flag,
             isUnlocked = sUnlocked,
@@ -768,6 +816,36 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             progressLabel = if (sUnlocked) "Débloqué !" else "${(overallProgress * 100).roundToInt()}% du sommet"
         )
 
-        return listOf(lighter, flask, iceAxe, tent, lantern, compass, crampons, rope, binoculars, summitFlag)
+        val hardStepsDone = projects.sumOf { p -> p.sortedSteps.count { it.isCompleted && it.weight == 3 } }
+
+        fun achievement(
+            id: String, title: String, requirement: String, condition: String,
+            description: String, icon: Int, current: Int, goal: Int, unit: String
+        ) = EquipmentItem(
+            id = id,
+            title = title,
+            requirementTitle = requirement,
+            unlockCondition = condition,
+            description = description,
+            iconResId = icon,
+            isUnlocked = current >= goal,
+            progress = (current.toFloat() / goal).coerceIn(0f, 1f),
+            progressLabel = if (current >= goal) "Débloqué !" else "$current/$goal $unit"
+        )
+
+        val extras = listOf(
+            achievement("first_step", "Bottes de Marche 🥾", "Premier Pas", "Valider une première étape", "Toute grande ascension commence ici.", R.drawable.ic_equipment_crampons, completedSteps, 1, "étape"),
+            achievement("walker", "Bâton de Randonnée 🥢", "Marcheur Régulier", "Valider 15 étapes", "Un appui sûr pour garder le rythme.", R.drawable.ic_equipment_ice_axe, completedSteps, 15, "étapes"),
+            achievement("tireless", "Sac Grand Volume 🎒", "Infatigable", "Valider 30 étapes", "Assez grand pour les longues expéditions.", R.drawable.ic_equipment_tent, completedSteps, 30, "étapes"),
+            achievement("embers", "Réserve de Bûches 🪵", "Feu Nourri", "Cocher des habitudes 10 fois au total", "De quoi tenir toute la nuit.", R.drawable.ic_equipment_lighter, totalLogs, 10, "coches"),
+            achievement("blaze", "Grand Brasier 🔥", "Brasier des Cimes", "Cocher des habitudes 50 fois au total", "Un feu visible depuis la vallée.", R.drawable.ic_equipment_lantern, totalLogs, 50, "coches"),
+            achievement("month", "Sac de Couchage 🛌", "Un Mois de Constance", "Tenir une série de 30 jours sur une habitude", "La chaleur de la régularité.", R.drawable.ic_equipment_flask, maxStreak, 30, "jours"),
+            achievement("five_camps", "Fanion des Camps 🏕️", "Bâtisseur de Camps", "Compléter 5 objectifs", "Cinq camps dressés sur la montagne.", R.drawable.ic_equipment_summit_flag, completedCamps, 5, "camps"),
+            achievement("planner", "Carte Topographique 🗺️", "Grand Planificateur", "Créer 6 objectifs", "Tout l’itinéraire sous les yeux.", R.drawable.ic_equipment_compass, projects.size, 6, "objectifs"),
+            achievement("camp_two", "Altimètre 📡", "Camp II Atteint", "Atteindre 3 000 m d’altitude", "L’air se fait plus rare.", R.drawable.ic_equipment_binoculars, altitudeMeters, 3000, "m"),
+            achievement("hard_pass", "Mousqueton 🧗", "Col Difficile", "Valider une étape de difficulté « Col difficile » (×3)", "Pour les passages les plus exigeants.", R.drawable.ic_equipment_rope, hardStepsDone, 1, "étape")
+        )
+
+        return listOf(lighter, flask, iceAxe, tent, lantern, compass, crampons, rope, binoculars, summitFlag) + extras
     }
 }

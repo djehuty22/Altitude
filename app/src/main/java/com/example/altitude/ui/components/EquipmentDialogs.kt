@@ -1,6 +1,10 @@
 package com.example.altitude.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -8,6 +12,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.altitude.data.PhotoStorage
 import com.example.altitude.data.model.EquipmentItem
 import com.example.altitude.ui.theme.CampGold
 
@@ -156,23 +163,31 @@ fun EquipmentBackpackSection(
                 shrinkTowards = Alignment.Top
             ) + fadeOut(tween(200))
         ) {
-            FlowRow(
+            // Les pièces maîtresses prennent toute la largeur
+            val bigIds = setOf("tent", "tireless", "month", "summit_flag")
+            val (big, small) = equipmentList.partition { it.id in bigIds }
+            val cardHeight = 180.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val select: (EquipmentItem) -> Unit = {
+                haptic()
+                selectedItem = it
+            }
+
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                maxItemsInEachRow = 2
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                equipmentList.forEach { item ->
-                    EquipmentCard(
-                        item = item,
-                        onClick = {
-                            haptic()
-                            selectedItem = item
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                small.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { item ->
+                            EquipmentCard(item, { select(item) }, Modifier.weight(1f).height(cardHeight))
+                        }
+                        if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+                big.forEach { item ->
+                    EquipmentCard(item, { select(item) }, Modifier.fillMaxWidth().height(cardHeight))
                 }
             }
         }
@@ -217,10 +232,10 @@ private fun EquipmentCard(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -282,6 +297,14 @@ private fun EquipmentCard(
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
+                Text(
+                    text = item.unlockCondition,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
             } else {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -385,13 +408,30 @@ fun EquipmentDetailDialog(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Défi : ${item.requirementTitle}",
+                                text = "Défi à relever",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
+                }
+
+                // Toujours visible, débloqué ou non
+                Text(
+                    text = "${item.requirementTitle} : ${item.unlockCondition}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
+
+                item.unlockedDate?.let { date ->
+                    Text(
+                        text = "Obtenu le ${PhotoStorage.formatFrenchDate(date)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = CampGold
+                    )
                 }
 
                 Text(
@@ -432,6 +472,45 @@ fun EquipmentDetailDialog(
             TextButton(onClick = onDismiss) {
                 Text("Fermer")
             }
+        }
+    )
+}
+
+@Composable
+fun AchievementUnlockedDialog(
+    item: EquipmentItem,
+    onDismiss: () -> Unit
+) {
+    val scale = remember(item.id) { Animatable(0.3f) }
+    LaunchedEffect(item.id) {
+        scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                painter = painterResource(id = item.iconResId),
+                contentDescription = null,
+                tint = Color.Unspecified,
+                modifier = Modifier
+                    .size(72.dp)
+                    .graphicsLayer {
+                        scaleX = scale.value
+                        scaleY = scale.value
+                    }
+            )
+        },
+        title = { Text("Nouveau succès !", textAlign = TextAlign.Center) },
+        text = {
+            Text(
+                text = "${item.title}\n${item.unlockCondition}",
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Super !") }
         }
     )
 }

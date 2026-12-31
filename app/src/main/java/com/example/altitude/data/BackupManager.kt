@@ -18,8 +18,12 @@ data class BackupSummary(
 
 object BackupManager {
     private const val BACKUP_FORMAT_VERSION = 1
+    const val ACHIEVEMENT_PREFIX = "ach_date_"
 
-    suspend fun exportToJson(dao: AltitudeDao): String {
+    private fun achievementPrefs(context: Context) =
+        context.getSharedPreferences("altitude_prefs", Context.MODE_PRIVATE)
+
+    suspend fun exportToJson(dao: AltitudeDao, achievements: Map<String, String> = emptyMap()): String {
         val seasons = dao.getAllSeasons()
         val projects = dao.getAllProjects()
         val steps = dao.getAllSteps()
@@ -29,6 +33,10 @@ object BackupManager {
             put("formatVersion", BACKUP_FORMAT_VERSION)
             put("app", "Altitude")
             put("exportedAt", PhotoStorage.todayIsoDate())
+
+            put("achievements", JSONObject().apply {
+                achievements.forEach { (id, date) -> put(id, date) }
+            })
 
             put("seasons", JSONArray().apply {
                 seasons.forEach { s ->
@@ -57,6 +65,7 @@ object BackupManager {
                         put("photoUri", p.photoUri ?: JSONObject.NULL)
                         put("sortOrder", p.sortOrder)
                         put("seasonId", p.seasonId)
+                        put("flagType", p.flagType)
                         put("createdAt", p.createdAt)
                     })
                 }
@@ -96,7 +105,11 @@ object BackupManager {
             val projects = dao.getAllProjects()
             val steps = dao.getAllSteps()
             val habits = dao.getAllHabits()
-            val json = exportToJson(dao)
+            val achievements = achievementPrefs(context).all
+                .filterKeys { it.startsWith(ACHIEVEMENT_PREFIX) }
+                .map { (key, value) -> key.removePrefix(ACHIEVEMENT_PREFIX) to value.toString() }
+                .toMap()
+            val json = exportToJson(dao, achievements)
             context.contentResolver.openOutputStream(uri)?.use { stream ->
                 stream.write(json.toByteArray(Charsets.UTF_8))
                 stream.flush()
@@ -116,6 +129,13 @@ object BackupManager {
             val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
                 stream.bufferedReader(Charsets.UTF_8).readText()
             } ?: error("Impossible de lire le fichier sélectionné.")
+
+            // Restaurés avant les données pour ne pas les annoncer de nouveau
+            JSONObject(raw).optJSONObject("achievements")?.let { saved ->
+                val editor = achievementPrefs(context).edit()
+                saved.keys().forEach { id -> editor.putString(ACHIEVEMENT_PREFIX + id, saved.getString(id)) }
+                editor.apply()
+            }
 
             importFromJson(dao, raw)
         }
@@ -171,6 +191,7 @@ object BackupManager {
                         photoUri = obj.optNullableString("photoUri"),
                         sortOrder = obj.optInt("sortOrder", i),
                         seasonId = obj.optLong("seasonId", activeSeasonId),
+                        flagType = obj.optString("flagType", "GOLD"),
                         createdAt = obj.optLong("createdAt", System.currentTimeMillis())
                     )
                 )

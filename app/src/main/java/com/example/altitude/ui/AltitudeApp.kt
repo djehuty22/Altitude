@@ -94,11 +94,12 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
-import com.example.altitude.R
+import com.oddrelay.altitude.R
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -115,6 +116,7 @@ import com.example.altitude.data.model.ProjectEntity
 import com.example.altitude.data.model.ProjectWithSteps
 import com.example.altitude.data.model.StepEntity
 import com.example.altitude.data.model.SummitFlagType
+import com.example.altitude.ui.components.AchievementUnlockedDialog
 import com.example.altitude.ui.components.CampSouvenirDialog
 import com.example.altitude.ui.components.EquipmentBackpackSection
 import com.example.altitude.ui.components.ExpeditionAndBackupDialog
@@ -125,6 +127,12 @@ import com.example.altitude.ui.components.ProjectEditorDialog
 import com.example.altitude.ui.mountain.MountainScene
 import com.example.altitude.ui.theme.AltitudeTheme
 import com.example.altitude.ui.theme.CampGold
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -139,6 +147,7 @@ fun AltitudeApp(
     viewModel: AltitudeViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val newAchievements by viewModel.newAchievements.collectAsStateWithLifecycle()
 
     AltitudeScreen(
         state = state,
@@ -175,6 +184,12 @@ fun AltitudeApp(
         onClearStatusMessage = viewModel::clearStatusMessage,
         onUpdateCampFlag = viewModel::updateCampFlag
     )
+
+    // Après la fête du camp, pour ne pas superposer deux fenêtres
+    val achievement = newAchievements.firstOrNull()
+    if (achievement != null && state.celebrationProjectId == null && state.selectedCampProjectId == null) {
+        AchievementUnlockedDialog(item = achievement, onDismiss = viewModel::dismissAchievement)
+    }
 }
 
 @Composable
@@ -340,21 +355,17 @@ fun AltitudeScreen(
             } else {
                 // Compact Phone Layout: Interactive Mountain hero on top + Project Cards & Habits below
                 var isMountainCollapsed by rememberSaveable { mutableStateOf(false) }
-                var isMountainHeightAnimating by remember { mutableStateOf(false) }
 
                 val view = LocalView.current
                 val configuration = LocalConfiguration.current
                 val screenHeight = configuration.screenHeightDp.dp
                 val targetMountainHeight = if (isMountainCollapsed) screenHeight * 0.40f else screenHeight * 0.75f
-                val mountainHeight by animateDpAsState(
+                val mountainHeightState = animateDpAsState(
                     targetValue = targetMountainHeight,
                     animationSpec = spring(
                         dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = Spring.StiffnessMediumLow
                     ),
-                    finishedListener = {
-                        isMountainHeightAnimating = false
-                    },
                     label = "mountainHeight"
                 )
                 val listState = rememberLazyListState()
@@ -367,17 +378,10 @@ fun AltitudeScreen(
                             if (!isMountainExpanded) {
                                 if (delta < 0 && !isMountainCollapsed) {
                                     isMountainCollapsed = true
-                                    isMountainHeightAnimating = true
-                                    return available
                                 } else if (delta > 0 && isMountainCollapsed) {
                                     if (!listState.canScrollBackward) {
                                         isMountainCollapsed = false
-                                        isMountainHeightAnimating = true
-                                        return available
                                     }
-                                }
-                                if (isMountainHeightAnimating) {
-                                    return available
                                 }
                             }
                             return Offset.Zero
@@ -393,7 +397,15 @@ fun AltitudeScreen(
                     val currentMountainHeight = if (isMountainExpanded) {
                         Modifier.fillMaxHeight()
                     } else {
-                        Modifier.height(mountainHeight)
+                        // Hauteur lue à la mise en page : évite de recomposer l'écran à chaque image
+                        Modifier.layout { measurable, constraints ->
+                            val h = mountainHeightState.value.roundToPx()
+                                .coerceIn(constraints.minHeight, constraints.maxHeight)
+                            val placeable = measurable.measure(
+                                constraints.copy(minHeight = h, maxHeight = h)
+                            )
+                            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                        }
                     }
 
                     Box(
@@ -469,7 +481,6 @@ fun AltitudeScreen(
                                         .clickable {
                                             view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                                             isMountainCollapsed = !isMountainCollapsed
-                                            isMountainHeightAnimating = true
                                         }
                                 ) {
                                     Row(
@@ -689,8 +700,10 @@ private fun ProjectsPane(
     listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier
 ) {
-    var isCampsCollapsed by rememberSaveable { mutableStateOf(false) }
+    var isCampsCollapsed by rememberSaveable { mutableStateOf(true) }
     val view = LocalView.current
+    val context = LocalContext.current
+    val shareScope = rememberCoroutineScope()
     val haptic: () -> Unit = remember {
         {
             try {
@@ -863,19 +876,41 @@ private fun ProjectsPane(
                                 }
                             }
 
-                            IconButton(
-                                onClick = {
-                                    haptic()
-                                    onOpenExpeditionDialog()
-                                },
-                                modifier = Modifier.size(38.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Archive,
-                                    contentDescription = "Expéditions & Sauvegarde JSON",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(21.dp)
-                                )
+                            Row {
+                                IconButton(
+                                    onClick = {
+                                        haptic()
+                                        shareScope.launch {
+                                            val uri = withContext(Dispatchers.IO) {
+                                                SummitShare.createImage(context.applicationContext, state)
+                                            }
+                                            SummitShare.share(context, uri)
+                                        }
+                                    },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Share,
+                                        contentDescription = "Partager mon sommet",
+                                        tint = CampGold,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = {
+                                        haptic()
+                                        onOpenExpeditionDialog()
+                                    },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Archive,
+                                        contentDescription = "Expéditions & Sauvegarde JSON",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -918,14 +953,21 @@ private fun ProjectsPane(
                                             .clip(CircleShape)
                                             .background(if (reached) CampGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                                     )
-                                    Text(
-                                        text = "$name (${elevation}m)",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 9.sp,
-                                            fontWeight = if (reached) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (reached) CampGold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                    Column {
+                                        val color = if (reached) CampGold else MaterialTheme.colorScheme.onSurfaceVariant
+                                        Text(
+                                            text = name,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontSize = 12.sp,
+                                                fontWeight = if (reached) FontWeight.Bold else FontWeight.Medium,
+                                                color = color
+                                            )
                                         )
-                                    )
+                                        Text(
+                                            text = "$elevation m",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, color = color)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1022,7 +1064,7 @@ private fun ProjectsPane(
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                         ) {
                             Text(
-                                text = state.projects.size.toString(),
+                                text = "${state.completedProjectsCount}/${state.projects.size}",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
