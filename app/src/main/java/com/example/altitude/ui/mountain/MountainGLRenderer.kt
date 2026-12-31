@@ -52,6 +52,7 @@ class MountainGLRenderer(
     private var frameCount = 0
     private val sky = MountainSky()
     private val eagle = MountainEagle()
+    private val animals = MountainAnimals()
     private val details = MountainDetails()
     private val camp = MountainCamp()
 
@@ -216,6 +217,7 @@ class MountainGLRenderer(
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         sky.reset()
         eagle.reset()
+        animals.reset()
         details.reset()
         camp.reset()
         uniforms.clear()
@@ -500,6 +502,7 @@ class MountainGLRenderer(
         drawCampPhotoSprites(st.camps)
         details.drawSmoke(vpMatrix, elapsedSec, firePosX, firePosY, firePosZ, viewportH, d)
         details.drawGeese(vpMatrix, elapsedSec, st.gooseToken, camX, camZ, d)
+        animals.draw(vpMatrix, elapsedSec, d, smoothedProgress)
         // L'aigle ne vole que le jour
         if (d > 0.35f) eagle.draw(vpMatrix, elapsedSec, d)
         sky.drawSnow(vpMatrix, elapsedSec, snowAmount, viewportH)
@@ -636,6 +639,7 @@ class MountainGLRenderer(
         GLES30.glUniform1f(stFogNear, fogNear)
         GLES30.glUniform1f(stFogFar, fogFar)
         GLES30.glUniform3f(stCamPos, camX, camY, camZ)
+        GLES30.glUniform3f(uniformLoc(standardProgram, "uBlobPos"), hikerPos.x, hikerPos.y, hikerPos.z)
         GLES30.glUniform1f(stHemiIntensity, hemiIntensity)
         GLES30.glUniform3f(stSunDir, sunDirX, sunDirY, sunDirZ)
         GLES30.glUniform3f(stSunColor, sunColR, sunColG, sunColB)
@@ -1368,6 +1372,7 @@ class MountainGLRenderer(
             uniform float uSpotIntensity;
 
             uniform vec3 uHaloPos;
+            uniform vec3 uBlobPos;
             uniform float uHaloIntensity;
 
             out vec4 fragColor;
@@ -1474,6 +1479,16 @@ class MountainGLRenderer(
                 }
 
                 color += uEmissive;
+
+                // Ombre douce sous le randonneur
+                float blob = 1.0 - smoothstep(0.3, 2.4, length(vWorldPos.xz - uBlobPos.xz));
+                blob *= 1.0 - smoothstep(0.1, 1.0, abs(vWorldPos.y - uBlobPos.y));
+                color *= 1.0 - 0.45 * blob;
+
+                // Brume dans les vallées, loin de la montagne
+                float mist = (1.0 - smoothstep(0.0, 11.0, vWorldPos.y))
+                    * smoothstep(45.0, 90.0, length(vWorldPos.xz));
+                color = mix(color, uFogColor, 0.65 * mist);
 
                 // Distance linear fog
                 float camDist = length(uCamPos - vWorldPos);

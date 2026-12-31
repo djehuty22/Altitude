@@ -6,13 +6,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.altitude"
+    namespace = "com.oddrelay.altitude"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.altitude"
+        applicationId = "com.oddrelay.altitude"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
