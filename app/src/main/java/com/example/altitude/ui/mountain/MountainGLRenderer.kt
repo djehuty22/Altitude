@@ -130,7 +130,8 @@ class MountainGLRenderer(
     private val shadowSize = 1024
 
     // Photo textures for completed camps
-    private val photoExecutor = Executors.newSingleThreadExecutor()
+    @Volatile
+    private var photoExecutor = Executors.newSingleThreadExecutor()
     private val pendingBitmaps = ConcurrentHashMap<String, Bitmap>()
     private val requestedPhotos = ConcurrentHashMap.newKeySet<String>()
     private val photoTextures = mutableMapOf<String, Int>()
@@ -849,29 +850,38 @@ class MountainGLRenderer(
 
     private fun requestPhotoLoad(uriStr: String) {
         if (!requestedPhotos.add(uriStr)) return
-        photoExecutor.execute {
-            val bmp = try {
-                val parsed = Uri.parse(uriStr)
-                val inputStream = when (parsed.scheme) {
-                    "content", "file" -> context.contentResolver.openInputStream(parsed)
-                    else -> File(uriStr).takeIf { it.exists() }?.inputStream()
-                }
-                inputStream?.use { stream ->
-                    val raw = BitmapFactory.decodeStream(stream)
-                    raw?.let {
-                        val maxDim = 256
-                        val scale = minOf(maxDim.toFloat() / it.width, maxDim.toFloat() / it.height, 1f)
-                        if (scale < 1f) {
-                            Bitmap.createScaledBitmap(it, (it.width * scale).toInt().coerceAtLeast(1), (it.height * scale).toInt().coerceAtLeast(1), true)
-                        } else it
+        synchronized(this) {
+            if (photoExecutor.isShutdown) {
+                photoExecutor = Executors.newSingleThreadExecutor()
+            }
+        }
+        try {
+            photoExecutor.execute {
+                val bmp = try {
+                    val parsed = Uri.parse(uriStr)
+                    val inputStream = when (parsed.scheme) {
+                        "content", "file" -> context.contentResolver.openInputStream(parsed)
+                        else -> File(uriStr).takeIf { it.exists() }?.inputStream()
                     }
+                    inputStream?.use { stream ->
+                        val raw = BitmapFactory.decodeStream(stream)
+                        raw?.let {
+                            val maxDim = 256
+                            val scale = minOf(maxDim.toFloat() / it.width, maxDim.toFloat() / it.height, 1f)
+                            if (scale < 1f) {
+                                Bitmap.createScaledBitmap(it, (it.width * scale).toInt().coerceAtLeast(1), (it.height * scale).toInt().coerceAtLeast(1), true)
+                            } else it
+                        }
+                    }
+                } catch (_: Exception) {
+                    null
                 }
-            } catch (_: Exception) {
-                null
+                if (bmp != null) {
+                    pendingBitmaps[uriStr] = bmp
+                }
             }
-            if (bmp != null) {
-                pendingBitmaps[uriStr] = bmp
-            }
+        } catch (_: Exception) {
+            // Ignorer si l'exécuteur refuse la tâche
         }
     }
 

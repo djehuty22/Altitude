@@ -133,7 +133,7 @@ object BackupManager {
             // Restaurés avant les données pour ne pas les annoncer de nouveau
             JSONObject(raw).optJSONObject("achievements")?.let { saved ->
                 val editor = achievementPrefs(context).edit()
-                saved.keys().forEach { id -> editor.putString(ACHIEVEMENT_PREFIX + id, saved.getString(id)) }
+                saved.keys().forEach { id -> editor.putString(ACHIEVEMENT_PREFIX + id, saved.optString(id)) }
                 editor.apply()
             }
 

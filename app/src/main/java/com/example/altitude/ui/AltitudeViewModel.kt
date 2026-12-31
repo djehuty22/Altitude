@@ -182,7 +182,11 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
     }
 
     private suspend fun updateWidget() {
-        AltitudeWidget().updateAll(getApplication())
+        try {
+            AltitudeWidget().updateAll(getApplication())
+        } catch (_: Exception) {
+            // Empêche un échec de mise à jour du widget de faire planter la coroutine
+        }
     }
 
     fun clearStatusMessage() {
