@@ -120,13 +120,16 @@ fun HabitTrackerSection(
     Column(
         modifier = modifier.fillMaxWidth()
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = {
-                haptic()
-                onOpenAddHabitDialog?.invoke()
-            }) {
-                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                Text("Nouvelle habitude")
+        // Sans habitude, la carte vide a déjà son bouton
+        if (habits.isNotEmpty()) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = {
+                    haptic()
+                    onOpenAddHabitDialog?.invoke()
+                }) {
+                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                    Text("Nouvelle habitude")
+                }
             }
         }
 

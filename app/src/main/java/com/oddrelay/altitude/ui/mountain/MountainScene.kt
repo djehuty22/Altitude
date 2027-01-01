@@ -82,6 +82,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -119,6 +120,10 @@ private val StarField: List<Star> = List(90) { i ->
         phase = Mountain3DEngine.hsF(fi, 10f) * PI.toFloat() * 2f
     )
 }
+
+// Fonds assez opaques pour rester lisibles sur la neige
+private val HudBackground = Color(0xFF071022).copy(alpha = 0.88f)
+private val HudActiveBackground = AuroraPrimary.copy(alpha = 0.22f).compositeOver(HudBackground)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -303,7 +308,7 @@ fun MountainScene(
                     Box {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF071022).copy(alpha = 0.68f),
+                            color = HudBackground,
                             modifier = Modifier
                                 .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
                                 .clip(RoundedCornerShape(16.dp))
@@ -402,7 +407,7 @@ fun MountainScene(
                     // Quote visibility toggle
                     Surface(
                         shape = CircleShape,
-                        color = if (showQuotes) AuroraPrimary.copy(alpha = 0.22f) else Color(0xFF071022).copy(alpha = 0.68f),
+                        color = if (showQuotes) HudActiveBackground else HudBackground,
                         modifier = Modifier
                             .size(34.dp)
                             .border(
@@ -427,7 +432,7 @@ fun MountainScene(
                         val audioActive = zenAmbienceMode != ZenAmbienceMode.OFF
                         Surface(
                             shape = CircleShape,
-                            color = if (audioActive) AuroraPrimary.copy(alpha = 0.22f) else Color(0xFF071022).copy(alpha = 0.68f),
+                            color = if (audioActive) HudActiveBackground else HudBackground,
                             modifier = Modifier
                                 .size(34.dp)
                                 .border(
@@ -473,7 +478,7 @@ fun MountainScene(
                 if (onToggleHideUi != null) {
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF071022).copy(alpha = 0.68f),
+                        color = HudBackground,
                         modifier = Modifier
                             .size(34.dp)
                             .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
@@ -494,7 +499,7 @@ fun MountainScene(
                 if (!isUiHidden && onToggleExpand != null) {
                     Surface(
                         shape = CircleShape,
-                        color = if (isExpanded) AuroraPrimary.copy(alpha = 0.22f) else Color(0xFF071022).copy(alpha = 0.68f),
+                        color = if (isExpanded) HudActiveBackground else HudBackground,
                         modifier = Modifier
                             .size(34.dp)
                             .border(

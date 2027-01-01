@@ -7,7 +7,60 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Étoiles scintillantes, Grande Ourse, volée d'oies et fumée du feu de camp. */
+/** Positions des étoiles (x vers la droite, y vers le haut) ; lines relie les paires d'indices. */
+private class Constellation(
+    val azimuth: Float,
+    val stars: List<Pair<Float, Float>>,
+    val lines: IntArray,
+    val elevation: Float = 0.38f
+)
+
+private val URSA_MAJOR = Constellation(
+    -1.9f,
+    listOf(0f to 0f, 2f to 0.5f, 3.3f to 0.3f, 4.8f to -0.2f, 5.2f to -1.6f, 7.4f to -1.5f, 7.5f to 0.3f),
+    intArrayOf(0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 3),
+    elevation = 0.45f
+)
+private val URSA_MINOR = Constellation(
+    -1.45f,
+    listOf(0f to 5f, 1f to 4f, 2f to 3.2f, 3.2f to 2.8f, 3.8f to 1.6f, 5.2f to 1.2f, 4.8f to 2.6f),
+    intArrayOf(0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 3)
+)
+private val CASSIOPEIA = Constellation(
+    -0.9f,
+    listOf(0f to 2f, 1.5f to 0.5f, 2.8f to 1.8f, 4.2f to 0f, 5.5f to 1.6f),
+    intArrayOf(0, 1, 1, 2, 2, 3, 3, 4)
+)
+private val ORION = Constellation(
+    0.6f,
+    listOf(0f to 6f, 3f to 5.6f, 1f to 2.7f, 1.6f to 3f, 2.2f to 3.3f, 0.6f to 0f, 3.6f to 0.4f),
+    intArrayOf(0, 1, 0, 2, 1, 4, 2, 3, 3, 4, 2, 5, 4, 6, 5, 6)
+)
+private val LEO = Constellation(
+    0.6f,
+    listOf(
+        6f to 0.5f, 6.1f to 2f, 5.2f to 3f, 5.4f to 4.2f, 6.6f to 4.8f, 7.4f to 4f,
+        0f to 1.8f, 2f to 3.4f, 2.2f to 1.6f
+    ),
+    intArrayOf(0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 2, 7, 7, 6, 6, 8, 8, 0, 7, 8)
+)
+private val CYGNUS = Constellation(
+    0.5f,
+    listOf(1f to 6f, 2f to 4f, 4f to 0f, 0f to 2.8f, 4f to 5f),
+    intArrayOf(0, 1, 1, 2, 3, 1, 1, 4)
+)
+private val LYRA = Constellation(
+    0.85f,
+    listOf(1f to 5f, 1.2f to 3.8f, 0.8f to 2f, 2f to 2.2f, 2.2f to 3.9f),
+    intArrayOf(0, 1, 1, 2, 2, 3, 3, 4, 4, 1)
+)
+private val PEGASUS = Constellation(
+    0.6f,
+    listOf(0f to 0f, 0.3f to 4f, 5f to 4.5f, 5f to 0.3f, 6.5f to 1f, 7.8f to 0.2f, 9f to 2f),
+    intArrayOf(0, 1, 1, 2, 2, 3, 3, 0, 3, 4, 4, 5, 5, 6)
+)
+
+/** Étoiles scintillantes, constellations, volée d'oies et fumée du feu de camp. */
 class MountainDetails {
     private var program = 0
     private val data = FloatArray(MAX_VERTICES * 5) // x, y, z, taille, opacité
@@ -39,22 +92,36 @@ class MountainDetails {
         }
         render(vp, GLES30.GL_POINTS, 0.95f, 0.97f, 1f, round = true, depth = false)
 
-        // Grande Ourse : sept étoiles et de fines lignes
-        val stars = arrayOf(
-            0f to 0f, 2f to 0.5f, 3.3f to 0.3f, 4.8f to -0.2f,
-            5.2f to -1.6f, 7.4f to -1.5f, 7.5f to 0.3f
-        )
-        fun azimuth(x: Float) = -1.9f + x * 0.035f
-        fun elevation(y: Float) = 0.45f + y * 0.028f
+        // La Grande Ourse, la Petite Ourse et Cassiopée sont là toute l'année
+        drawFigure(vp, URSA_MAJOR, strength)
+        drawFigure(vp, URSA_MINOR, strength)
+        drawFigure(vp, CASSIOPEIA, strength)
 
-        count = 0
-        for (i in intArrayOf(0, 1, 2, 3, 4, 5, 6, 3)) {
-            addSky(azimuth(stars[i].first), elevation(stars[i].second), 1f, 0.25f * strength)
+        // Les autres suivent la saison
+        when (java.util.Calendar.getInstance().get(java.util.Calendar.MONTH)) {
+            11, 0, 1 -> drawFigure(vp, ORION, strength)
+            2, 3, 4 -> drawFigure(vp, LEO, strength)
+            5, 6, 7 -> {
+                drawFigure(vp, CYGNUS, strength)
+                drawFigure(vp, LYRA, strength)
+            }
+            else -> drawFigure(vp, PEGASUS, strength)
         }
-        render(vp, GLES30.GL_LINE_STRIP, 0.74f, 0.82f, 1f, round = false, depth = false)
+    }
+
+    /** Fines lignes puis étoiles d'une constellation. */
+    private fun drawFigure(vp: FloatArray, figure: Constellation, strength: Float) {
+        fun addStar(index: Int, size: Float, alpha: Float) {
+            val (x, y) = figure.stars[index]
+            addSky(figure.azimuth + x * 0.035f, figure.elevation + y * 0.028f, size, alpha)
+        }
 
         count = 0
-        for ((x, y) in stars) addSky(azimuth(x), elevation(y), 9f, strength)
+        for (index in figure.lines) addStar(index, 1f, 0.25f * strength)
+        render(vp, GLES30.GL_LINES, 0.74f, 0.82f, 1f, round = false, depth = false)
+
+        count = 0
+        for (index in figure.stars.indices) addStar(index, 9f, strength)
         render(vp, GLES30.GL_POINTS, 1f, 1f, 1f, round = true, depth = false)
     }
 

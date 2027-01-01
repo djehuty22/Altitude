@@ -1,5 +1,12 @@
 ﻿package com.oddrelay.altitude.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.material3.BottomSheetDefaults
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -451,8 +458,10 @@ fun AltitudeScreen(
                 if (activeTabSheet != null) {
                     ModalBottomSheet(
                         onDismissRequest = { activeTabSheet = null },
-                        containerColor = Color(0xF4081526),
-                        scrimColor = Color.Black.copy(alpha = 0.35f)
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrimColor = Color.Black.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                        dragHandle = { SheetTopEdge(radius = 28.dp) }
                     ) {
                         ProjectsPane(
                             state = state,
@@ -1011,9 +1020,13 @@ private fun ProjectsPane(
     if (showBottomNav) {
         NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
             listOf(
-                R.drawable.ic_tab_fire to "Habitudes $habitsDone/${state.habits.size}",
-                R.drawable.ic_tab_camp to "Camps ${state.completedProjectsCount}/${state.projects.size}",
-                R.drawable.ic_tab_pack to "Sac à dos ${state.unlockedEquipmentCount}/${state.equipmentList.size}"
+                // Pas de compteur tant qu'il n'y a rien à compter
+                R.drawable.ic_tab_fire to
+                    if (state.habits.isEmpty()) "Habitudes" else "Habitudes $habitsDone/${state.habits.size}",
+                R.drawable.ic_tab_camp to
+                    if (state.projects.isEmpty()) "Camps" else "Camps ${state.completedProjectsCount}/${state.projects.size}",
+                R.drawable.ic_tab_pack to
+                    if (state.unlockedEquipmentCount == 0) "Sac à dos" else "Sac à dos ${state.unlockedEquipmentCount}/${state.equipmentList.size}"
             ).forEachIndexed { index, (tabIcon, label) ->
                 NavigationBarItem(
                     selected = selectedTab == index,
@@ -1069,9 +1082,13 @@ private fun FloatingGlassBottomNavBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             listOf(
-                R.drawable.ic_tab_fire to "Habitudes $habitsDone/${state.habits.size}",
-                R.drawable.ic_tab_camp to "Camps ${state.completedProjectsCount}/${state.projects.size}",
-                R.drawable.ic_tab_pack to "Sac à dos ${state.unlockedEquipmentCount}/${state.equipmentList.size}"
+                // Pas de compteur tant qu'il n'y a rien à compter
+                R.drawable.ic_tab_fire to
+                    if (state.habits.isEmpty()) "Habitudes" else "Habitudes $habitsDone/${state.habits.size}",
+                R.drawable.ic_tab_camp to
+                    if (state.projects.isEmpty()) "Camps" else "Camps ${state.completedProjectsCount}/${state.projects.size}",
+                R.drawable.ic_tab_pack to
+                    if (state.unlockedEquipmentCount == 0) "Sac à dos" else "Sac à dos ${state.unlockedEquipmentCount}/${state.equipmentList.size}"
             ).forEachIndexed { index, (tabIcon, label) ->
                 val isSelected = activeTab == index
                 Surface(
@@ -1103,6 +1120,43 @@ private fun FloatingGlassBottomNavBar(
                 }
             }
         }
+    }
+}
+
+/** Poignée du panneau, avec un fin liseré doré et vert sur le haut arrondi. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetTopEdge(radius: Dp) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val stroke = 1.dp.toPx()
+                val half = stroke / 2f
+                val corner = radius.toPx()
+                val diameter = 2f * corner - stroke
+                val edge = Path().apply {
+                    arcTo(Rect(Offset(half, half), Size(diameter, diameter)), 180f, 90f, false)
+                    arcTo(
+                        Rect(Offset(size.width - half - diameter, half), Size(diameter, diameter)),
+                        270f, 90f, false
+                    )
+                }
+                drawPath(
+                    path = edge,
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            CampGold.copy(alpha = 0.45f),
+                            Color(0xFF5CF2B8).copy(alpha = 0.5f),
+                            CampGold.copy(alpha = 0.45f)
+                        )
+                    ),
+                    style = Stroke(width = stroke)
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        BottomSheetDefaults.DragHandle()
     }
 }
 
