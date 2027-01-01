@@ -846,7 +846,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
             achievement("month", "Sac de Couchage 🛌", "Un Mois de Constance", "Tenir une série de 30 jours sur une habitude", "La chaleur de la régularité.", R.drawable.ic_equipment_flask, maxStreak, 30, "jours"),
             achievement("five_camps", "Fanion des Camps 🏕️", "Bâtisseur de Camps", "Compléter 5 objectifs", "Cinq camps dressés sur la montagne.", R.drawable.ic_equipment_summit_flag, completedCamps, 5, "camps"),
             achievement("planner", "Carte Topographique 🗺️", "Grand Planificateur", "Créer 6 objectifs", "Tout l’itinéraire sous les yeux.", R.drawable.ic_equipment_compass, projects.size, 6, "objectifs"),
-            achievement("camp_two", "Altimètre 📡", "Camp II Atteint", "Atteindre 3 000 m d’altitude", "L’air se fait plus rare.", R.drawable.ic_equipment_binoculars, altitudeMeters, 3000, "m"),
+            achievement("camp_two", "Altimètre 📡", "3 000 m Atteints", "Atteindre 3 000 m d’altitude", "L’air se fait plus rare.", R.drawable.ic_equipment_binoculars, altitudeMeters, 3000, "m"),
             achievement("hard_pass", "Mousqueton 🧗", "Col Difficile", "Valider une étape de difficulté « Col difficile » (×3)", "Pour les passages les plus exigeants.", R.drawable.ic_equipment_rope, hardStepsDone, 1, "étape")
         )
 

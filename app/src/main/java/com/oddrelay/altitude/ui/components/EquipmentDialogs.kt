@@ -109,9 +109,12 @@ fun EquipmentBackpackSection(
                 shrinkTowards = Alignment.Top
             ) + fadeOut(tween(200))
         ) {
-            // Les pièces maîtresses prennent toute la largeur
-            val bigIds = setOf("tent", "tireless", "month", "blaze", "summit_flag")
-            val (big, small) = equipmentList.partition { it.id in bigIds }
+            // Du plus facile au plus difficile
+            val ordered = equipmentList.sortedBy { item ->
+                DIFFICULTY_ORDER.indexOf(item.id).takeIf { it >= 0 } ?: DIFFICULTY_ORDER.size
+            }
+            // Le succès verrouillé le plus avancé ; à égalité, le plus facile
+            val next = ordered.filter { !it.isUnlocked }.maxByOrNull { it.progress }
             val cardHeight = 164.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val select: (EquipmentItem) -> Unit = {
                 haptic()
@@ -124,16 +127,16 @@ fun EquipmentBackpackSection(
                     .padding(top = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                small.chunked(3).forEach { trio ->
+                if (next != null) {
+                    NextAchievementCard(next) { select(next) }
+                }
+                ordered.chunked(3).forEach { trio ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         trio.forEach { item ->
                             EquipmentCard(item, { select(item) }, Modifier.weight(1f).height(cardHeight))
                         }
                         repeat(3 - trio.size) { Spacer(modifier = Modifier.weight(1f)) }
                     }
-                }
-                big.forEach { item ->
-                    EquipmentCard(item, { select(item) }, Modifier.fillMaxWidth().height(cardHeight))
                 }
             }
         }
@@ -143,6 +146,64 @@ fun EquipmentBackpackSection(
                 item = selectedItem!!,
                 onDismiss = { selectedItem = null }
             )
+        }
+    }
+}
+
+private val DIFFICULTY_ORDER = listOf(
+    "lighter", "first_step", "lantern", "ice_axe", "tent", "hard_pass", "compass",
+    "flask", "embers", "planner", "walker", "crampons", "binoculars", "rope",
+    "camp_two", "tireless", "five_camps", "blaze", "month", "summit_flag"
+)
+
+@Composable
+private fun NextAchievementCard(item: EquipmentItem, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, CampGold.copy(alpha = 0.5f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Image(
+                painter = painterResource(id = item.iconResId),
+                contentDescription = null,
+                modifier = Modifier.size(40.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Prochain à débloquer",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CampGold
+                )
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = item.unlockCondition,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                LinearProgressIndicator(
+                    progress = { item.progress },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                )
+                Text(
+                    text = item.progressLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
