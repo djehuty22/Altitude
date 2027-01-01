@@ -1076,7 +1076,7 @@ private fun ProjectsPane(
     }
 }
 
-internal fun formatAltitude(meters: Int): String {
+private fun formatAltitude(meters: Int): String {
     return java.text.NumberFormat.getInstance(java.util.Locale.FRENCH).format(meters)
 }
 

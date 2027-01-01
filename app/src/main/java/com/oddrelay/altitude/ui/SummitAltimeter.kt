@@ -1,16 +1,22 @@
 ﻿package com.oddrelay.altitude.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -20,79 +26,116 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oddrelay.altitude.ui.theme.CampGold
-import kotlin.math.cos
+import java.text.NumberFormat
+import java.util.Locale
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val SUMMIT = 4810
+private const val SUMMIT_METERS = 4810
 
-private val GoldLight = Color(0xFFFFF1B8)
-private val Gold = Color(0xFFE8B83E)
-private val GoldDark = Color(0xFF7A5310)
+private val NeonAccent = Color(0xFF5CF2B8)
+private val GoldAccent = Color(0xFFFFC15E)
+private val TextMuted = Color(0xFF8BA2B5)
 
-/** Altimètre posé sur la montagne ; un toucher ouvre le résumé, le partage et la sauvegarde. */
+/**
+ * Altimètre minimaliste "Glassmorphism HUD".
+ * Badge capsule élégant en verre dépoli avec anneau de progression néon.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SummitAltimeter(state: AltitudeUiState, onOpenBackup: () -> Unit) {
     var showSummary by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val altitude = formatAltitude(state.altitudeMeters)
+    val formattedAltitude = formatAltitude(state.altitudeMeters)
 
-    Surface(
-        onClick = { showSummary = true },
-        shape = CircleShape,
-        color = Color(0xFF071022),
-        shadowElevation = 14.dp,
-        modifier = Modifier
-            .size(108.dp)
-            .semantics { contentDescription = "Altimètre : $altitude mètres. Ouvrir le résumé" }
-    ) {
-        Box(contentAlignment = Alignment.BottomCenter) {
-            Dial(state.altitudeMeters, Modifier.fillMaxSize())
-            Text(
-                text = "$altitude m",
-                color = GoldLight,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Black,
-                modifier = Modifier.padding(bottom = 19.dp)
-            )
-        }
-    }
+    // Badge HUD Minimaliste
+    GlassmorphismHudAltimeterBadge(
+        altitudeMeters = state.altitudeMeters,
+        progress = state.overallProgress,
+        onClick = { showSummary = true }
+    )
 
     if (showSummary) {
-        val remaining = (SUMMIT - state.altitudeMeters).coerceAtLeast(0)
+        val remaining = (SUMMIT_METERS - state.altitudeMeters).coerceAtLeast(0)
         ModalBottomSheet(onDismissRequest = { showSummary = false }) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("$altitude m", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-                Text(
-                    if (remaining > 0) "Reste ${formatAltitude(remaining)} m avant le sommet"
-                    else "Sommet 4 810 m atteint !"
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Terrain,
+                        contentDescription = null,
+                        tint = GoldAccent,
+                        modifier = Modifier.size(32.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "$formattedAltitude m",
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (remaining > 0) "Reste ${formatAltitude(remaining)} m avant le sommet (4 810 m)"
+                            else "Sommet 4 810 m d'altitude conquis !",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextMuted
+                        )
+                    }
+                }
+
                 LinearProgressIndicator(
                     progress = { state.overallProgress.coerceIn(0f, 1f) },
                     color = CampGold,
-                    modifier = Modifier.fillMaxWidth().height(8.dp)
+                    trackColor = Color(0xFF1E2D3D),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
                 )
-                Text(
-                    "${(state.overallProgress * 100).roundToInt()} % du parcours. " +
-                            "Objectifs : ${state.projects.size}, étapes : ${state.completedStepsCount}/${state.totalStepsCount}, " +
-                            "camps : ${state.completedProjectsCount}.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Progression globale : ${(state.overallProgress * 100).roundToInt()}%",
+                            fontWeight = FontWeight.Bold,
+                            color = GoldAccent,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            text = "• Objectifs : ${state.projects.size} total (${state.completedProjectsCount} camps créés)",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "• Étapes : ${state.completedStepsCount}/${state.totalStepsCount} validées",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
                 Button(
                     onClick = {
                         scope.launch {
@@ -104,10 +147,11 @@ fun SummitAltimeter(state: AltitudeUiState, onOpenBackup: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Rounded.Share, null)
+                    Icon(Icons.Rounded.Share, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Partager mon sommet")
                 }
+
                 OutlinedButton(
                     onClick = {
                         showSummary = false
@@ -115,71 +159,136 @@ fun SummitAltimeter(state: AltitudeUiState, onOpenBackup: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Rounded.Archive, null)
+                    Icon(Icons.Rounded.Archive, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Sauvegarde et restauration")
+                    Text("Sauvegarde & Restauration JSON")
                 }
             }
         }
     }
 }
 
+/**
+ * Badge capsule minimaliste en verre dépoli avec mini-anneau néon.
+ */
 @Composable
-private fun Dial(altitudeMeters: Int, modifier: Modifier) {
-    val measurer = rememberTextMeasurer()
-    Canvas(modifier) {
-        val outer = size.minDimension / 2f
-        // Boîtier en laiton, puis cadran bombé
-        drawCircle(
-            Brush.linearGradient(
-                listOf(GoldLight, Gold, GoldDark, Gold, GoldLight),
-                start = Offset.Zero,
-                end = Offset(size.width, size.height)
-            ),
-            outer
-        )
-        drawCircle(GoldDark, outer - 6.dp.toPx())
-        drawCircle(
-            Brush.radialGradient(
-                listOf(Color(0xFF22335A), Color(0xFF050B18)),
-                center = center,
-                radius = outer
-            ),
-            outer - 7.dp.toPx()
-        )
-        val radius = outer - 8.dp.toPx()
-        fun point(meters: Int, r: Float): Offset {
-            val a = Math.toRadians(135.0 + 270.0 * meters / SUMMIT)
-            return Offset(center.x + r * cos(a).toFloat(), center.y + r * sin(a).toFloat())
-        }
-        val arcRadius = radius - 3.dp.toPx()
-        val topLeft = Offset(center.x - arcRadius, center.y - arcRadius)
-        val arcSize = Size(arcRadius * 2, arcRadius * 2)
-        val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
-        val progress = (altitudeMeters.toFloat() / SUMMIT).coerceIn(0f, 1f)
-        drawArc(Gold.copy(alpha = 0.22f), 135f, 270f, false, topLeft, arcSize, style = stroke)
-        drawArc(Gold, 135f, 270f * progress, false, topLeft, arcSize, style = stroke)
-        for (m in 0..4800 step 200) {
-            val major = m % 1000 == 0
-            drawLine(
-                (if (major) GoldLight else Gold.copy(alpha = 0.55f)),
-                point(m, radius * if (major) 0.74f else 0.81f),
-                point(m, radius * 0.87f),
-                strokeWidth = (if (major) 2.dp else 1.dp).toPx()
+private fun GlassmorphismHudAltimeterBadge(
+    altitudeMeters: Int,
+    progress: Float,
+    onClick: () -> Unit
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
+        label = "hudProgress"
+    )
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xE6081426),
+        border = BorderStroke(
+            width = 1.dp,
+            brush = Brush.horizontalGradient(
+                colors = listOf(
+                    NeonAccent.copy(alpha = 0.6f),
+                    GoldAccent.copy(alpha = 0.8f),
+                    NeonAccent.copy(alpha = 0.3f)
+                )
             )
+        ),
+        shadowElevation = 8.dp,
+        modifier = Modifier.semantics {
+            contentDescription = "Badge Altimètre HUD : ${formatAltitude(altitudeMeters)} mètres. Toucher pour ouvrir le bilan."
         }
-        for (km in 0..4) {
-            val label = measurer.measure("$km", TextStyle(color = GoldLight, fontSize = 8.sp))
-            val p = point(km * 1000, radius * 0.6f)
-            drawText(label, topLeft = Offset(p.x - label.size.width / 2f, p.y - label.size.height / 2f))
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            // Mini anneau circulaire de progression avec l'icône alpine ▲
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokeWidth = 3.dp.toPx()
+                    val diameter = size.minDimension - strokeWidth
+                    val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
+                    val arcSize = Size(diameter, diameter)
+
+                    // Anneau de fond
+                    drawArc(
+                        color = Color(0xFF16293A),
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeWidth)
+                    )
+
+                    // Anneau néon actif
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            colors = listOf(NeonAccent, GoldAccent, NeonAccent)
+                        ),
+                        startAngle = -90f,
+                        sweepAngle = 360f * animatedProgress,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(
+                            width = strokeWidth,
+                            cap = StrokeCap.Round
+                        )
+                    )
+                }
+
+                Text(
+                    text = "▲",
+                    color = GoldAccent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            // Textes d'altitude
+            Column(
+                verticalArrangement = Arrangement.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "ALTITUDE",
+                        color = TextMuted,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
+                    )
+                    Text(
+                        text = "• ${(progress * 100).roundToInt()}%",
+                        color = NeonAccent,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Text(
+                    text = "${formatAltitude(altitudeMeters)} m",
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = (-0.3).sp
+                )
+            }
         }
-        drawLine(
-            GoldLight,
-            center,
-            point(altitudeMeters.coerceIn(0, SUMMIT), radius * 0.72f),
-            strokeWidth = 2.5.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        drawCircle(Gold, 4.dp.toPx(), center)
     }
+}
+
+private fun formatAltitude(meters: Int): String {
+    return NumberFormat.getIntegerInstance(Locale.FRANCE).format(meters)
 }
