@@ -1,5 +1,8 @@
 ﻿package com.oddrelay.altitude.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import java.util.Calendar
@@ -39,7 +42,36 @@ data class AtmosphereState(
     val isNight: Boolean
 )
 
+/** Lever et coucher du soleil, en heures locales décimales. */
+data class SunTimes(val sunrise: Float, val sunset: Float)
+
 object DayNightCycle {
+    /** État Compose : l'écran se redessine quand les heures du soleil arrivent. */
+    var sunTimes by mutableStateOf<SunTimes?>(null)
+
+    /**
+     * Convertit l'heure réelle vers l'échelle des ambiances, où le lever est à 6 h 30
+     * et le coucher à 18 h 48.
+     */
+    fun toSkyHour(realHour: Float, sun: SunTimes?): Float {
+        if (sun == null) return realHour
+        val points = listOf(
+            0f to 0f,
+            sun.sunrise - 2f to 4.5f,
+            sun.sunrise to 6.5f,
+            sun.sunrise + 2f to 8.5f,
+            sun.sunset - 2.3f to 16.5f,
+            sun.sunset to 18.8f,
+            sun.sunset + 1.8f to 20.6f,
+            24f to 24f
+        )
+        // Jours trop courts ou trop longs pour ces repères : on garde les heures fixes
+        if (points.zipWithNext().any { (a, b) -> b.first <= a.first }) return realHour
+        val (from, to) = points.zipWithNext().firstOrNull { realHour <= it.second.first } ?: return realHour
+        val t = (realHour - from.first) / (to.first - from.first)
+        return from.second + t * (to.second - from.second)
+    }
+
     fun currentFractionalHour(): Float {
         val cal = Calendar.getInstance()
         val hour = cal.get(Calendar.HOUR_OF_DAY)
@@ -48,7 +80,7 @@ object DayNightCycle {
     }
 
     fun resolve(mode: TimeMode, realHour: Float = currentFractionalHour()): AtmosphereState {
-        val hour = (mode.fixedHour ?: realHour).coerceIn(0f, 24f)
+        val hour = (mode.fixedHour ?: toSkyHour(realHour, sunTimes)).coerceIn(0f, 24f)
 
         val night = Keyframe(
             skyTop = Color(0xFF020612),

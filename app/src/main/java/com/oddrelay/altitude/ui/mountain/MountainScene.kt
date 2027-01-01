@@ -1,5 +1,14 @@
 ﻿package com.oddrelay.altitude.ui.mountain
 
+import com.oddrelay.altitude.ui.DayNightCycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.content.Context
+import android.Manifest
 import androidx.activity.compose.BackHandler
 
 import androidx.compose.animation.AnimatedContent
@@ -135,12 +144,39 @@ fun MountainScene(
 ) {
     val isPreview = LocalInspectionMode.current
 
-    // Météo réelle, relue aux 15 minutes (null si hors ligne)
+    // Météo et soleil réels, à la position de l'appareil
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var liveWeather by remember { mutableStateOf<Weather?>(null) }
+    var locationGranted by remember { mutableStateOf(hasLocationPermission(context)) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> locationGranted = granted }
+
+    // La permission n'est demandée qu'une fois
     LaunchedEffect(Unit) {
-        while (!isPreview) {
-            liveWeather = fetchWeather()
-            delay(15 * 60_000L)
+        val prefs = context.getSharedPreferences("altitude_prefs", Context.MODE_PRIVATE)
+        if (!isPreview && !locationGranted && !prefs.getBoolean("location_asked", false)) {
+            prefs.edit().putBoolean("location_asked", true).apply()
+            permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+    }
+
+    // Relu à chaque retour dans l'app, puis aux 15 minutes ; arrêté en arrière-plan
+    LaunchedEffect(lifecycleOwner, locationGranted) {
+        if (isPreview) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                locationGranted = hasLocationPermission(context)
+                val (latitude, longitude) = currentCoordinates(context) ?: DEFAULT_COORDINATES
+                val conditions = fetchConditions(latitude, longitude)
+                if (conditions != null) {
+                    liveWeather = conditions.weather
+                    conditions.sun?.let { DayNightCycle.sunTimes = it }
+                }
+                // En cas d'échec, on garde les dernières valeurs et on réessaie bientôt
+                delay(if (conditions != null) 15 * 60_000L else 90_000L)
+            }
         }
     }
     // Menu caché (appui long sur le bouton jour/nuit) pour tester le ciel
