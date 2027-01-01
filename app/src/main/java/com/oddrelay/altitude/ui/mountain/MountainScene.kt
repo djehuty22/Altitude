@@ -10,7 +10,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import android.content.Context
 import android.Manifest
 import androidx.activity.compose.BackHandler
-
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -27,7 +26,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -125,7 +123,6 @@ private val StarField: List<Star> = List(90) { i ->
 private val HudBackground = Color(0xFF071022).copy(alpha = 0.88f)
 private val HudActiveBackground = AuroraPrimary.copy(alpha = 0.22f).compositeOver(HudBackground)
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MountainScene(
     projects: List<ProjectWithSteps>,
