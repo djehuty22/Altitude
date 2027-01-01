@@ -43,6 +43,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -125,7 +127,9 @@ fun MountainScene(
     onToggleQuotes: () -> Unit,
     zoom: Float = 1.0f,
     isExpanded: Boolean = false,
+    isUiHidden: Boolean = false,
     onToggleExpand: (() -> Unit)? = null,
+    onToggleHideUi: (() -> Unit)? = null,
     altimeter: @Composable () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -150,13 +154,8 @@ fun MountainScene(
     var zenAmbienceMode by remember { mutableStateOf(ZenAmbienceMode.OFF) }
     val zenAudioEngine = remember { if (isPreview) null else ZenAmbientAudioEngine() }
 
-    LaunchedEffect(isExpanded, zenAmbienceMode) {
-        if (isExpanded) {
-            zenAudioEngine?.setMode(zenAmbienceMode)
-        } else {
-            zenAmbienceMode = ZenAmbienceMode.OFF
-            zenAudioEngine?.stop()
-        }
+    LaunchedEffect(zenAmbienceMode) {
+        zenAudioEngine?.setMode(zenAmbienceMode)
     }
 
     DisposableEffect(Unit) {
@@ -264,130 +263,130 @@ fun MountainScene(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF071022).copy(alpha = 0.68f),
-                        modifier = Modifier
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
-                            .clip(RoundedCornerShape(16.dp))
-                            .combinedClickable(
-                                onClick = { timeMenuExpanded = true },
-                                onLongClick = { weatherMenuExpanded = true }
-                            )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                if (!isUiHidden) {
+                    Box {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFF071022).copy(alpha = 0.68f),
+                            modifier = Modifier
+                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(16.dp))
+                                .combinedClickable(
+                                    onClick = { timeMenuExpanded = true },
+                                    onLongClick = { weatherMenuExpanded = true }
+                                )
                         ) {
-                            Icon(
-                                imageVector = when (timeMode) {
-                                    TimeMode.AUTO -> Icons.Rounded.Schedule
-                                    TimeMode.DAWN -> Icons.Rounded.WbTwilight
-                                    TimeMode.DAY -> Icons.Rounded.WbSunny
-                                    TimeMode.DUSK -> Icons.Rounded.WbTwilight
-                                    TimeMode.NIGHT -> Icons.Rounded.NightsStay
-                                },
-                                contentDescription = "Cycle jour/nuit",
-                                tint = if (atmosphere.isNight) AuroraPrimary else CampGold,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = timeMode.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White,
-                                maxLines = 1
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = when (timeMode) {
+                                        TimeMode.AUTO -> Icons.Rounded.Schedule
+                                        TimeMode.DAWN -> Icons.Rounded.WbTwilight
+                                        TimeMode.DAY -> Icons.Rounded.WbSunny
+                                        TimeMode.DUSK -> Icons.Rounded.WbTwilight
+                                        TimeMode.NIGHT -> Icons.Rounded.NightsStay
+                                    },
+                                    contentDescription = "Cycle jour/nuit",
+                                    tint = if (atmosphere.isNight) AuroraPrimary else CampGold,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = timeMode.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                            }
                         }
-                    }
 
-                    DropdownMenu(
-                        expanded = weatherMenuExpanded,
-                        onDismissRequest = { weatherMenuExpanded = false }
-                    ) {
-                        listOf(
-                            null to "Météo auto",
-                            Weather.CLEAR to "Ciel clair",
-                            Weather.SNOW to "Neige",
-                            Weather.RAIN to "Pluie",
-                            Weather.FOG to "Brouillard"
-                        ).forEach { (value, label) ->
+                        DropdownMenu(
+                            expanded = weatherMenuExpanded,
+                            onDismissRequest = { weatherMenuExpanded = false }
+                        ) {
+                            listOf(
+                                null to "Météo auto",
+                                Weather.CLEAR to "Ciel clair",
+                                Weather.SNOW to "Neige",
+                                Weather.RAIN to "Pluie",
+                                Weather.FOG to "Brouillard"
+                            ).forEach { (value, label) ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = label,
+                                            fontWeight = if (value == forcedWeather) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    onClick = {
+                                        forcedWeather = value
+                                        weatherMenuExpanded = false
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = label,
-                                        fontWeight = if (value == forcedWeather) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                },
+                                text = { Text("Voir les oies") },
                                 onClick = {
-                                    forcedWeather = value
+                                    gooseToken++
+                                    weatherMenuExpanded = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Lancer des météores") },
+                                onClick = {
+                                    meteorToken++
                                     weatherMenuExpanded = false
                                 }
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text("Voir les oies") },
-                            onClick = {
-                                gooseToken++
-                                weatherMenuExpanded = false
+
+                        DropdownMenu(
+                            expanded = timeMenuExpanded,
+                            onDismissRequest = { timeMenuExpanded = false }
+                        ) {
+                            TimeMode.entries.forEach { mode ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (mode == TimeMode.AUTO) "Auto (${atmosphere.phaseLabel})" else mode.label,
+                                            fontWeight = if (mode == timeMode) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    onClick = {
+                                        onTimeModeChange(mode)
+                                        timeMenuExpanded = false
+                                    }
+                                )
                             }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Lancer des météores") },
-                            onClick = {
-                                meteorToken++
-                                weatherMenuExpanded = false
-                            }
-                        )
+                        }
                     }
 
-                    DropdownMenu(
-                        expanded = timeMenuExpanded,
-                        onDismissRequest = { timeMenuExpanded = false }
+                    // Quote visibility toggle
+                    Surface(
+                        shape = CircleShape,
+                        color = if (showQuotes) AuroraPrimary.copy(alpha = 0.22f) else Color(0xFF071022).copy(alpha = 0.68f),
+                        modifier = Modifier
+                            .size(34.dp)
+                            .border(
+                                1.dp,
+                                if (showQuotes) AuroraPrimary.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.14f),
+                                CircleShape
+                            )
+                            .clickable { onToggleQuotes() }
                     ) {
-                        TimeMode.entries.forEach { mode ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = if (mode == TimeMode.AUTO) "Auto (${atmosphere.phaseLabel})" else mode.label,
-                                        fontWeight = if (mode == timeMode) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                },
-                                onClick = {
-                                    onTimeModeChange(mode)
-                                    timeMenuExpanded = false
-                                }
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.FormatQuote,
+                                contentDescription = "Afficher ou masquer les citations",
+                                tint = if (showQuotes) AuroraPrimary else Color.White.copy(alpha = 0.85f),
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                }
 
-                // Quote visibility toggle
-                Surface(
-                    shape = CircleShape,
-                    color = if (showQuotes) AuroraPrimary.copy(alpha = 0.22f) else Color(0xFF071022).copy(alpha = 0.68f),
-                    modifier = Modifier
-                        .size(34.dp)
-                        .border(
-                            1.dp,
-                            if (showQuotes) AuroraPrimary.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.14f),
-                            CircleShape
-                        )
-                        .clickable { onToggleQuotes() }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.FormatQuote,
-                            contentDescription = "Afficher ou masquer les citations",
-                            tint = if (showQuotes) AuroraPrimary else Color.White.copy(alpha = 0.85f),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-
-                // Zen Ascension ambient sound selector (visible in fullscreen mode)
-                if (isExpanded) {
+                    // Zen Ascension ambient sound selector
                     Box {
                         val audioActive = zenAmbienceMode != ZenAmbienceMode.OFF
                         Surface(
@@ -434,8 +433,29 @@ fun MountainScene(
                     }
                 }
 
-                // Expand / collapse mountain (replaces camera reset button on phones)
-                if (onToggleExpand != null) {
+                // Hide UI / Zen Mode button (Always visible)
+                if (onToggleHideUi != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFF071022).copy(alpha = 0.68f),
+                        modifier = Modifier
+                            .size(34.dp)
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                            .clickable { onToggleHideUi() }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isUiHidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                contentDescription = if (isUiHidden) "Afficher l'interface" else "Cacher l'interface",
+                                tint = if (isUiHidden) AuroraPrimary else Color.White.copy(alpha = 0.85f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Expand / collapse mountain
+                if (!isUiHidden && onToggleExpand != null) {
                     Surface(
                         shape = CircleShape,
                         color = if (isExpanded) AuroraPrimary.copy(alpha = 0.22f) else Color(0xFF071022).copy(alpha = 0.68f),

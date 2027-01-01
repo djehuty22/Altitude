@@ -52,17 +52,20 @@ import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Terrain
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -195,6 +198,7 @@ fun AltitudeApp(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AltitudeScreen(
     state: AltitudeUiState,
@@ -358,180 +362,125 @@ fun AltitudeScreen(
                     )
                 }
             } else {
-                // Compact Phone Layout: Interactive Mountain hero on top + Project Cards & Habits below
-                var isMountainCollapsed by rememberSaveable { mutableStateOf(false) }
+                // Phone Layout: 100% Full-Screen 3D Mountain + Floating Glass Bottom Navigation Bar
+                var activeTabSheet by rememberSaveable { mutableStateOf<Int?>(null) }
+                var isUiHidden by rememberSaveable { mutableStateOf(false) }
 
-                val view = LocalView.current
-                val configuration = LocalConfiguration.current
-                val screenHeight = configuration.screenHeightDp.dp
-                val targetMountainHeight = if (isMountainCollapsed) screenHeight * 0.40f else screenHeight * 0.75f
-                val mountainHeightState = animateDpAsState(
-                    targetValue = targetMountainHeight,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    ),
-                    label = "mountainHeight"
-                )
-                val listState = rememberLazyListState()
-
-                val nestedScrollConnection = remember(listState) {
-                    object : NestedScrollConnection {
-                        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                            if (isReorderingDragActive) return Offset.Zero
-                            val delta = available.y
-                            if (!isMountainExpanded) {
-                                if (delta < 0 && !isMountainCollapsed) {
-                                    isMountainCollapsed = true
-                                } else if (delta > 0 && isMountainCollapsed) {
-                                    if (!listState.canScrollBackward) {
-                                        isMountainCollapsed = false
-                                    }
-                                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (isUiHidden) {
+                                Modifier.clickable { isUiHidden = false }
+                            } else {
+                                Modifier
                             }
-                            return Offset.Zero
+                        )
+                ) {
+                    MountainScene(
+                        projects = state.projects,
+                        overallProgress = state.overallProgress,
+                        altitudeMeters = state.altitudeMeters,
+                        atmosphere = state.atmosphere,
+                        timeMode = state.timeMode,
+                        quote = state.currentQuote,
+                        showQuotes = state.showQuotes,
+                        applyTopStatusInset = true,
+                        onTimeModeChange = onTimeModeChange,
+                        onNextQuote = onNextQuote,
+                        onToggleQuotes = onToggleQuotes,
+                        zoom = state.zoom,
+                        onToggleHideUi = { isUiHidden = true },
+                        altimeter = {
+                            if (!isUiHidden) {
+                                SummitAltimeter(state) { showExpeditionDialog = true }
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+
+                    if (!isUiHidden) {
+                        // Floating Glassmorphic Bottom Navigation Bar
+                        FloatingGlassBottomNavBar(
+                            state = state,
+                            activeTab = activeTabSheet,
+                            onTabSelect = { tabIndex ->
+                                activeTabSheet = if (activeTabSheet == tabIndex) null else tabIndex
+                            },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .padding(bottom = 12.dp, start = 16.dp, end = 16.dp)
+                        )
+                    } else {
+                        // Floating restore UI button when UI is hidden
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color(0xE6071022),
+                            border = BorderStroke(1.dp, Color(0xFF5CF2B8).copy(alpha = 0.5f)),
+                            shadowElevation = 8.dp,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .padding(bottom = 24.dp)
+                                .clickable { isUiHidden = false }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Visibility,
+                                    contentDescription = null,
+                                    tint = Color(0xFF5CF2B8),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Afficher l'interface",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(nestedScrollConnection)
-                ) {
-                    val currentMountainHeight = if (isMountainExpanded) {
-                        Modifier.fillMaxHeight()
-                    } else {
-                        // Hauteur lue à la mise en page : évite de recomposer l'écran à chaque image
-                        Modifier.layout { measurable, constraints ->
-                            val h = mountainHeightState.value.roundToPx()
-                                .coerceIn(constraints.minHeight, constraints.maxHeight)
-                            val placeable = measurable.measure(
-                                constraints.copy(minHeight = h, maxHeight = h)
-                            )
-                            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(currentMountainHeight)
+                // ModalBottomSheet overlay for active tab
+                if (activeTabSheet != null) {
+                    ModalBottomSheet(
+                        onDismissRequest = { activeTabSheet = null },
+                        containerColor = Color(0xF4081526),
+                        scrimColor = Color.Black.copy(alpha = 0.35f)
                     ) {
-                        MountainScene(
-                            projects = state.projects,
-                            overallProgress = state.overallProgress,
-                            altitudeMeters = state.altitudeMeters,
-                            atmosphere = state.atmosphere,
-                            timeMode = state.timeMode,
-                            quote = state.currentQuote,
-                            showQuotes = state.showQuotes,
-                            applyTopStatusInset = true,
-                            onTimeModeChange = onTimeModeChange,
-                            onNextQuote = onNextQuote,
-                            onToggleQuotes = onToggleQuotes,
-                            zoom = state.zoom,
-                            altimeter = {
-                                SummitAltimeter(state) { showExpeditionDialog = true }
-                            },
-                            isExpanded = isMountainExpanded,
-                            onToggleExpand = { isMountainExpanded = !isMountainExpanded },
-                            modifier = Modifier.fillMaxSize()
+                        ProjectsPane(
+                            state = state,
+                            filteredProjects = filteredProjects,
+                            selectedFilter = selectedFilter,
+                            onFilterSelected = { selectedFilter = it },
+                            applyTopStatusInset = false,
+                            initialTab = activeTabSheet!!,
+                            showBottomNav = false,
+                            onTabChange = { activeTabSheet = it },
+                            onToggleStep = onToggleStep,
+                            onAddStep = onAddStep,
+                            onUpdateStepWeight = onUpdateStepWeight,
+                            onReorderSteps = onReorderSteps,
+                            onDeleteStep = onDeleteStep,
+                            onEditProject = { editingProjectId = it.id },
+                            onDeleteProject = { deletingProjectId = it.id },
+                            onReorderProjects = onReorderProjects,
+                            onOpenCamp = onOpenCamp,
+                            onLogHabitToday = onLogHabitToday,
+                            onEditHabit = { editingHabit = it },
+                            onDeleteHabit = { deletingHabit = it },
+                            onReorderHabits = onReorderHabits,
+                            onOpenAddHabitDialog = { showCreateHabitDialog = true },
+                            onOpenAddProjectDialog = { showCreateProjectDialog = true },
+                            onDraggingStateChange = { isReorderingDragActive = it },
+                            modifier = Modifier.fillMaxHeight(0.85f)
                         )
-                    }
-
-                    if (!isMountainExpanded) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        ) {
-                            // Ridge Separation Line + Frosted Glass Pull Handle Grip (Languette Tactile d'Ancrage)
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(20.dp)
-                            ) {
-                                // Glowing Neon Ridge Line
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(1.dp)
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                colors = listOf(
-                                                    Color.Transparent,
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                                    CampGold.copy(alpha = 0.65f),
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                                    Color.Transparent
-                                                )
-                                            )
-                                        )
-                                )
-
-                                // Frosted Glass Pull Handle Badge
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f),
-                                    border = BorderStroke(
-                                        width = 1.dp,
-                                        brush = Brush.horizontalGradient(
-                                            colors = listOf(
-                                                CampGold.copy(alpha = 0.45f),
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                                            )
-                                        )
-                                    ),
-                                    shadowElevation = 3.dp,
-                                    modifier = Modifier
-                                        .clickable {
-                                            view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
-                                            isMountainCollapsed = !isMountainCollapsed
-                                        }
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(18.dp)
-                                                .height(3.dp)
-                                                .clip(CircleShape)
-                                                .background(CampGold.copy(alpha = 0.85f))
-                                        )
-                                    }
-                                }
-                            }
-                            ProjectsPane(
-                                state = state,
-                                filteredProjects = filteredProjects,
-                                selectedFilter = selectedFilter,
-                                onFilterSelected = { selectedFilter = it },
-                                applyTopStatusInset = false,
-                                onToggleStep = onToggleStep,
-                                onAddStep = onAddStep,
-                                onUpdateStepWeight = onUpdateStepWeight,
-                                onReorderSteps = onReorderSteps,
-                                onDeleteStep = onDeleteStep,
-                                onEditProject = { editingProjectId = it.id },
-                                onDeleteProject = { deletingProjectId = it.id },
-                                onReorderProjects = onReorderProjects,
-                                onOpenCamp = onOpenCamp,
-                                onLogHabitToday = onLogHabitToday,
-                                onEditHabit = { editingHabit = it },
-                                onDeleteHabit = { deletingHabit = it },
-                                onReorderHabits = onReorderHabits,
-                                onOpenAddHabitDialog = { showCreateHabitDialog = true },
-                                onOpenAddProjectDialog = { showCreateProjectDialog = true },
-                                onDraggingStateChange = { isReorderingDragActive = it },
-                                listState = listState,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
                     }
                 }
             }
@@ -680,6 +629,7 @@ fun AltitudeScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ProjectsPane(
     state: AltitudeUiState,
@@ -687,6 +637,9 @@ private fun ProjectsPane(
     selectedFilter: ProjectFilter,
     onFilterSelected: (ProjectFilter) -> Unit,
     applyTopStatusInset: Boolean,
+    initialTab: Int = 0,
+    showBottomNav: Boolean = true,
+    onTabChange: ((Int) -> Unit)? = null,
     onToggleStep: (StepEntity) -> Unit,
     onAddStep: (Long, String, Int) -> Unit,
     onUpdateStepWeight: (StepEntity, Int) -> Unit,
@@ -737,7 +690,10 @@ private fun ProjectsPane(
         }
     }
 
-    var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
+    LaunchedEffect(initialTab) {
+        selectedTab = initialTab
+    }
 
     Column(modifier = modifier) {
     LazyColumn(
@@ -1052,27 +1008,101 @@ private fun ProjectsPane(
     val today = com.oddrelay.altitude.data.PhotoStorage.todayIsoDate()
     val habitsDone = state.habits.count { today in it.getCompletedDates() }
 
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-        listOf(
-            R.drawable.ic_tab_fire to "Habitudes $habitsDone/${state.habits.size}",
-            R.drawable.ic_tab_camp to "Camps ${state.completedProjectsCount}/${state.projects.size}",
-            R.drawable.ic_tab_pack to "Sac à dos ${state.unlockedEquipmentCount}/${state.equipmentList.size}"
-        ).forEachIndexed { index, (tabIcon, label) ->
-            NavigationBarItem(
-                selected = selectedTab == index,
-                onClick = { selectedTab = index },
-                icon = {
-                    Icon(
-                        painter = painterResource(tabIcon),
-                        contentDescription = null,
-                        tint = Color.Unspecified,
-                        modifier = Modifier.size(28.dp)
-                    )
-                },
-                label = { Text(label) }
-            )
+    if (showBottomNav) {
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+            listOf(
+                R.drawable.ic_tab_fire to "Habitudes $habitsDone/${state.habits.size}",
+                R.drawable.ic_tab_camp to "Camps ${state.completedProjectsCount}/${state.projects.size}",
+                R.drawable.ic_tab_pack to "Sac à dos ${state.unlockedEquipmentCount}/${state.equipmentList.size}"
+            ).forEachIndexed { index, (tabIcon, label) ->
+                NavigationBarItem(
+                    selected = selectedTab == index,
+                    onClick = {
+                        selectedTab = index
+                        onTabChange?.invoke(index)
+                    },
+                    icon = {
+                        Icon(
+                            painter = painterResource(tabIcon),
+                            contentDescription = null,
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    },
+                    label = { Text(label) }
+                )
+            }
         }
     }
+    }
+}
+
+@Composable
+private fun FloatingGlassBottomNavBar(
+    state: AltitudeUiState,
+    activeTab: Int?,
+    onTabSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val today = com.oddrelay.altitude.data.PhotoStorage.todayIsoDate()
+    val habitsDone = state.habits.count { today in it.getCompletedDates() }
+
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = Color(0xE6081426),
+        border = BorderStroke(
+            width = 1.dp,
+            brush = Brush.horizontalGradient(
+                colors = listOf(
+                    CampGold.copy(alpha = 0.45f),
+                    Color(0xFF5CF2B8).copy(alpha = 0.5f),
+                    CampGold.copy(alpha = 0.45f)
+                )
+            )
+        ),
+        shadowElevation = 14.dp,
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(
+                R.drawable.ic_tab_fire to "Habitudes $habitsDone/${state.habits.size}",
+                R.drawable.ic_tab_camp to "Camps ${state.completedProjectsCount}/${state.projects.size}",
+                R.drawable.ic_tab_pack to "Sac à dos ${state.unlockedEquipmentCount}/${state.equipmentList.size}"
+            ).forEachIndexed { index, (tabIcon, label) ->
+                val isSelected = activeTab == index
+                Surface(
+                    onClick = { onTabSelect(index) },
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (isSelected) Color(0xFF142B40) else Color.Transparent,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(tabIcon),
+                            contentDescription = null,
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = label,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) CampGold else Color.White.copy(alpha = 0.85f),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
