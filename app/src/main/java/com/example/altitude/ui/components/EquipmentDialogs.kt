@@ -1,5 +1,8 @@
 package com.example.altitude.ui.components
 
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.spring
@@ -75,7 +78,7 @@ fun EquipmentBackpackSection(
     unlockedCount: Int,
     modifier: Modifier = Modifier
 ) {
-    var isCollapsed by rememberSaveable { mutableStateOf(true) }
+    var isCollapsed by rememberSaveable { mutableStateOf(false) }
     var selectedItem by remember { mutableStateOf<EquipmentItem?>(null) }
     val view = LocalView.current
     val haptic: () -> Unit = remember {
@@ -95,65 +98,8 @@ fun EquipmentBackpackSection(
     Column(
         modifier = modifier.fillMaxWidth()
     ) {
-        // Collapsible Header Row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .clickable {
-                    haptic()
-                    isCollapsed = !isCollapsed
-                }
-                .padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "🎒 Sac d'Équipement",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = CampGold.copy(alpha = 0.18f)
-                ) {
-                    Text(
-                        text = "$unlockedCount/${equipmentList.size}",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = CampGold
-                        ),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = {
-                    haptic()
-                    isCollapsed = !isCollapsed
-                },
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = if (isCollapsed) "Déplier" else "Réduire",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .graphicsLayer { rotationZ = chevronRotation }
-                )
-            }
-        }
-
         AnimatedVisibility(
-            visible = !isCollapsed,
+            visible = true,
             enter = expandVertically(
                 animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
                 expandFrom = Alignment.Top
@@ -164,9 +110,9 @@ fun EquipmentBackpackSection(
             ) + fadeOut(tween(200))
         ) {
             // Les pièces maîtresses prennent toute la largeur
-            val bigIds = setOf("tent", "tireless", "month", "summit_flag")
+            val bigIds = setOf("tent", "tireless", "month", "blaze", "summit_flag")
             val (big, small) = equipmentList.partition { it.id in bigIds }
-            val cardHeight = 180.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val cardHeight = 164.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val select: (EquipmentItem) -> Unit = {
                 haptic()
                 selectedItem = it
@@ -178,12 +124,12 @@ fun EquipmentBackpackSection(
                     .padding(top = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                small.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { item ->
+                small.chunked(3).forEach { trio ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        trio.forEach { item ->
                             EquipmentCard(item, { select(item) }, Modifier.weight(1f).height(cardHeight))
                         }
-                        if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                        repeat(3 - trio.size) { Spacer(modifier = Modifier.weight(1f)) }
                     }
                 }
                 big.forEach { item ->
@@ -233,25 +179,28 @@ private fun EquipmentCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(12.dp),
+                .padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(
                         if (item.isUnlocked) CampGold.copy(alpha = 0.15f)
                         else MaterialTheme.colorScheme.surfaceVariant
                     )
             ) {
-                Icon(
+                // En gris tant que le succès est verrouillé
+                Image(
                     painter = painterResource(id = item.iconResId),
                     contentDescription = item.title,
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(36.dp)
+                    colorFilter = if (item.isUnlocked) null else ColorFilter.colorMatrix(
+                        ColorMatrix().apply { setToSaturation(0f) }
+                    ),
+                    modifier = Modifier.size(30.dp)
                 )
 
                 if (!item.isUnlocked) {
@@ -275,32 +224,19 @@ private fun EquipmentCard(
                 text = item.title,
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp
                 ),
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
 
             if (item.isUnlocked) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = CampGold.copy(alpha = 0.20f)
-                ) {
-                    Text(
-                        text = "✓ Débloqué",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            color = CampGold
-                        ),
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
                 Text(
                     text = item.unlockCondition,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    maxLines = 2,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

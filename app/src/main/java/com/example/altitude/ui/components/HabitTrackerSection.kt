@@ -1,5 +1,6 @@
 package com.example.altitude.ui.components
 
+import androidx.compose.material3.TextButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -100,7 +101,7 @@ fun HabitTrackerSection(
     onOpenAddHabitDialog: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    var isCollapsed by rememberSaveable { mutableStateOf(true) }
+    var isCollapsed by rememberSaveable { mutableStateOf(false) }
     val view = LocalView.current
     val haptic: () -> Unit = remember {
         {
@@ -119,86 +120,18 @@ fun HabitTrackerSection(
     Column(
         modifier = modifier.fillMaxWidth()
     ) {
-        // Collapsible Header Row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .clickable {
-                    haptic()
-                    isCollapsed = !isCollapsed
-                }
-                .padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "🔥 Mes habitudes",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                ) {
-                    Text(
-                        text = habits.size.toString(),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        ),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (onOpenAddHabitDialog != null) {
-                    IconButton(
-                        onClick = {
-                            haptic()
-                            onOpenAddHabitDialog()
-                        },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = "Nouvelle habitude",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = {
-                        haptic()
-                        isCollapsed = !isCollapsed
-                    },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = if (isCollapsed) "Déplier" else "Réduire",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .graphicsLayer { rotationZ = chevronRotation }
-                    )
-                }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = {
+                haptic()
+                onOpenAddHabitDialog?.invoke()
+            }) {
+                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                Text("Nouvelle habitude")
             }
         }
 
         AnimatedVisibility(
-            visible = !isCollapsed,
+            visible = true,
             enter = expandVertically(
                 animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
                 expandFrom = Alignment.Top

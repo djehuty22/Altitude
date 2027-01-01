@@ -133,6 +133,9 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -700,7 +703,7 @@ private fun ProjectsPane(
     listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier
 ) {
-    var isCampsCollapsed by rememberSaveable { mutableStateOf(true) }
+    var isCampsCollapsed by rememberSaveable { mutableStateOf(false) }
     val view = LocalView.current
     val context = LocalContext.current
     val shareScope = rememberCoroutineScope()
@@ -733,10 +736,15 @@ private fun ProjectsPane(
         }
     }
 
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
+
+    Column(modifier = modifier) {
     LazyColumn(
         state = listState,
         userScrollEnabled = !isAnyDragging,
-        modifier = modifier
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
             .background(MaterialTheme.colorScheme.background)
             .imePadding(),
             contentPadding = PaddingValues(
@@ -824,45 +832,26 @@ private fun ProjectsPane(
                                         verticalAlignment = Alignment.Bottom,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        if (state.altitudeMeters == 0) {
-                                            Text(
-                                                text = "Pied de la Montagne",
-                                                style = MaterialTheme.typography.titleLarge.copy(
-                                                    fontWeight = FontWeight.Black,
-                                                    fontSize = 18.sp,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
+                                        Text(
+                                            text = formatAltitude(state.altitudeMeters),
+                                            style = MaterialTheme.typography.titleLarge.copy(
+                                                fontWeight = FontWeight.Black,
+                                                fontSize = 28.sp,
+                                                color = MaterialTheme.colorScheme.onSurface
                                             )
-                                            Text(
-                                                text = "0 m",
-                                                style = MaterialTheme.typography.titleSmall.copy(
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = CampGold
-                                                ),
-                                                modifier = Modifier.padding(bottom = 2.dp)
-                                            )
-                                        } else {
-                                            Text(
-                                                text = formatAltitude(state.altitudeMeters),
-                                                style = MaterialTheme.typography.titleLarge.copy(
-                                                    fontWeight = FontWeight.Black,
-                                                    fontSize = 20.sp,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                            )
-                                            Text(
-                                                text = "m",
-                                                style = MaterialTheme.typography.titleSmall.copy(
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = CampGold
-                                                ),
-                                                modifier = Modifier.padding(bottom = 2.dp)
-                                            )
-                                        }
+                                        )
+                                        Text(
+                                            text = "m",
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                color = CampGold
+                                            ),
+                                            modifier = Modifier.padding(bottom = 2.dp)
+                                        )
                                     }
                                     Text(
                                         text = if (remainingMeters > 0) {
-                                            if (state.altitudeMeters == 0) "Prêt pour la première ascension (4 810 m)"
+                                            if (state.altitudeMeters == 0) "Pied de la montagne"
                                             else "Reste ${formatAltitude(remainingMeters)} m avant le sommet"
                                         } else {
                                             "🎉 Sommet 4 810 m atteint !"
@@ -876,42 +865,6 @@ private fun ProjectsPane(
                                 }
                             }
 
-                            Row {
-                                IconButton(
-                                    onClick = {
-                                        haptic()
-                                        shareScope.launch {
-                                            val uri = withContext(Dispatchers.IO) {
-                                                SummitShare.createImage(context.applicationContext, state)
-                                            }
-                                            SummitShare.share(context, uri)
-                                        }
-                                    },
-                                    modifier = Modifier.size(38.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Share,
-                                        contentDescription = "Partager mon sommet",
-                                        tint = CampGold,
-                                        modifier = Modifier.size(21.dp)
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        haptic()
-                                        onOpenExpeditionDialog()
-                                    },
-                                    modifier = Modifier.size(38.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Archive,
-                                        contentDescription = "Expéditions & Sauvegarde JSON",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(21.dp)
-                                    )
-                                }
-                            }
                         }
 
                         // Gradient Progress Gauge Bar
@@ -971,41 +924,53 @@ private fun ProjectsPane(
                                 }
                             }
                         }
+
+                        Text(
+                            text = "${state.projects.size} objectifs  •  " +
+                                "${state.completedStepsCount}/${state.totalStepsCount} étapes  •  " +
+                                "${state.completedProjectsCount} camps",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    haptic()
+                                    shareScope.launch {
+                                        val uri = withContext(Dispatchers.IO) {
+                                            SummitShare.createImage(context.applicationContext, state)
+                                        }
+                                        SummitShare.share(context, uri)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.Share, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Partager")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    haptic()
+                                    onOpenExpeditionDialog()
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.Archive, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Sauvegarde")
+                            }
+                        }
                     }
                 }
 
-                // KPI Metrics Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    StatPill(
-                        icon = Icons.Rounded.Flag,
-                        label = "Objectifs",
-                        value = "${state.projects.size}",
-                        color = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatPill(
-                        icon = Icons.Rounded.CheckCircle,
-                        label = "Étapes",
-                        value = "${state.completedStepsCount}/${state.totalStepsCount}",
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatPill(
-                        icon = Icons.Rounded.Festival,
-                        label = "Camps",
-                        value = "${state.completedProjectsCount}",
-                        color = CampGold,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
             }
         }
 
+
         // Section 1: Mes habitudes (Collapsible)
-        item(key = "habits") {
+        if (selectedTab == 0) item(key = "habits") {
             HabitTrackerSection(
                 habits = state.habits,
                 onLogHabitToday = onLogHabitToday,
@@ -1019,7 +984,7 @@ private fun ProjectsPane(
         }
 
         // Section 2: Sac d'Équipement (Collapsible)
-        item(key = "backpack") {
+        if (selectedTab == 2) item(key = "backpack") {
             EquipmentBackpackSection(
                 equipmentList = state.equipmentList,
                 unlockedCount = state.unlockedEquipmentCount,
@@ -1028,7 +993,7 @@ private fun ProjectsPane(
         }
 
         // Section 3: Mes camps (Collapsible with smooth animation)
-        item(key = "campsSection") {
+        if (selectedTab == 1) item(key = "campsSection") {
             val campsChevronRotation by animateFloatAsState(
                 targetValue = if (isCampsCollapsed) 0f else 180f,
                 animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
@@ -1036,83 +1001,18 @@ private fun ProjectsPane(
             )
 
             Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            haptic()
-                            isCampsCollapsed = !isCampsCollapsed
-                        }
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "⛰️ Mes camps",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                        )
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                        ) {
-                            Text(
-                                text = "${state.completedProjectsCount}/${state.projects.size}",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                ),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        IconButton(
-                            onClick = {
-                                haptic()
-                                onOpenAddProjectDialog()
-                            },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = "Nouvel objectif",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                haptic()
-                                isCampsCollapsed = !isCampsCollapsed
-                            },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = if (isCampsCollapsed) "Déplier" else "Réduire",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .graphicsLayer { rotationZ = campsChevronRotation }
-                            )
-                        }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = {
+                        haptic()
+                        onOpenAddProjectDialog()
+                    }) {
+                        Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                        Text("Nouvel objectif")
                     }
                 }
 
                 AnimatedVisibility(
-                    visible = !isCampsCollapsed,
+                    visible = true,
                     enter = expandVertically(
                         animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
                         expandFrom = Alignment.Top
@@ -1355,77 +1255,38 @@ private fun ProjectsPane(
         }
         }
 
-        // Bottom safe inset spacer inside scrollable list
-        item(key = "bottomInset") {
-            Spacer(modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars))
+    }
+
+    // Habitudes cochées aujourd'hui
+    val today = com.example.altitude.data.PhotoStorage.todayIsoDate()
+    val habitsDone = state.habits.count { today in it.getCompletedDates() }
+
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        listOf(
+            R.drawable.ic_tab_fire to "Habitudes $habitsDone/${state.habits.size}",
+            R.drawable.ic_tab_camp to "Camps ${state.completedProjectsCount}/${state.projects.size}",
+            R.drawable.ic_tab_pack to "Sac à dos ${state.unlockedEquipmentCount}/${state.equipmentList.size}"
+        ).forEachIndexed { index, (tabIcon, label) ->
+            NavigationBarItem(
+                selected = selectedTab == index,
+                onClick = { selectedTab = index },
+                icon = {
+                    Icon(
+                        painter = painterResource(tabIcon),
+                        contentDescription = null,
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(28.dp)
+                    )
+                },
+                label = { Text(label) }
+            )
         }
+    }
     }
 }
 
 private fun formatAltitude(meters: Int): String {
     return java.text.NumberFormat.getInstance(java.util.Locale.FRENCH).format(meters)
-}
-
-@Composable
-private fun StatPill(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            width = 1.dp,
-            color = color.copy(alpha = 0.35f)
-        ),
-        shadowElevation = 1.dp,
-        modifier = modifier
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(color.copy(alpha = 0.16f))
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-
-            Column {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurface
-                    ),
-                    maxLines = 1
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = color
-                    ),
-                    maxLines = 1
-                )
-            }
-        }
-    }
 }
 
 @Preview(name = "Phone Light/Dark", showSystemUi = true)

@@ -78,6 +78,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -194,6 +195,13 @@ fun MountainScene(
                 }
             )
         }
+    }
+
+    // En plein écran, l'écran ne se met pas en veille
+    val view = LocalView.current
+    DisposableEffect(isExpanded) {
+        view.keepScreenOn = isExpanded
+        onDispose { view.keepScreenOn = false }
     }
 
     if (isExpanded && onToggleExpand != null) {
