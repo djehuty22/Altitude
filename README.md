@@ -10,9 +10,11 @@ Inspirée par la haute montagne et le défi des sommets (4 810 m), l'application
 
 ## 📸 Aperçu de l'Application
 
-| Vue Principale & Sommet | Scène 3D Alpine Immersive | Tableau de Bord & Objectifs |
-| :---: | :---: | :---: |
-| ![Vue Principale](screenshots/app_main.png) | ![Montagne 3D](screenshots/mountain_3d.png) | ![Tableau de Bord](screenshots/dashboard_projects.png) |
+<p align="center">
+  <img src="./screenshots/app_main.png" width="31%" alt="Vue Principale & Sommet" />
+  <img src="./screenshots/mountain_3d.png" width="31%" alt="Scène 3D Alpine Immersive" />
+  <img src="./screenshots/dashboard_projects.png" width="31%" alt="Tableau de Bord & Objectifs" />
+</p>
 
 ---
 
