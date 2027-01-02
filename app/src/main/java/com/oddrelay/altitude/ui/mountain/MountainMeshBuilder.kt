@@ -283,8 +283,8 @@ object MountainMeshBuilder {
         val points = Array((rings + 1) * side) { n ->
             val a = (n % side).toFloat() / around * 2f * PI.toFloat()
             val r = 100f + (n / side).toFloat() / rings * 295f
-            val x = kotlin.math.cos(a) * r
-            val z = -kotlin.math.sin(a) * r
+            val x = cos(a) * r
+            val z = -sin(a) * r
             val h = Mountain3DEngine.rangeHeight(x, z) - 0.25f // juste sous le terrain central
             Vec3(x, h, z)
         }

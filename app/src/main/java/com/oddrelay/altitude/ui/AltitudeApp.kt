@@ -376,13 +376,6 @@ fun AltitudeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(
-                            if (isUiHidden) {
-                                Modifier.clickable { isUiHidden = false }
-                            } else {
-                                Modifier
-                            }
-                        )
                 ) {
                     MountainScene(
                         projects = state.projects,
@@ -397,7 +390,10 @@ fun AltitudeScreen(
                         onNextQuote = onNextQuote,
                         onToggleQuotes = onToggleQuotes,
                         zoom = state.zoom,
-                        onToggleHideUi = { isUiHidden = true },
+                        isUiHidden = isUiHidden,
+                        onToggleHideUi = { isUiHidden = !isUiHidden },
+                        // Au-dessus de la barre du bas quand elle est affichée
+                        quoteBottomPadding = if (isUiHidden) 24.dp else 108.dp,
                         altimeter = {
                             if (!isUiHidden) {
                                 SummitAltimeter(state) { showExpeditionDialog = true }
@@ -419,44 +415,15 @@ fun AltitudeScreen(
                                 .windowInsetsPadding(WindowInsets.navigationBars)
                                 .padding(bottom = 12.dp, start = 16.dp, end = 16.dp)
                         )
-                    } else {
-                        // Floating restore UI button when UI is hidden
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = Color(0xE6071022),
-                            border = BorderStroke(1.dp, Color(0xFF5CF2B8).copy(alpha = 0.5f)),
-                            shadowElevation = 8.dp,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .windowInsetsPadding(WindowInsets.navigationBars)
-                                .padding(bottom = 24.dp)
-                                .clickable { isUiHidden = false }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Visibility,
-                                    contentDescription = null,
-                                    tint = Color(0xFF5CF2B8),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "Afficher l'interface",
-                                    color = Color.White,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
                     }
                 }
 
                 // ModalBottomSheet overlay for active tab
                 if (activeTabSheet != null) {
+                    val sheetState = androidx.compose.material3.rememberModalBottomSheetState()
+                    val sheetScope = rememberCoroutineScope()
                     ModalBottomSheet(
+                        sheetState = sheetState,
                         onDismissRequest = { activeTabSheet = null },
                         containerColor = MaterialTheme.colorScheme.background,
                         scrimColor = Color.Black.copy(alpha = 0.35f),
@@ -472,7 +439,17 @@ fun AltitudeScreen(
                             initialTab = activeTabSheet!!,
                             showBottomNav = false,
                             onTabChange = { activeTabSheet = it },
-                            onToggleStep = onToggleStep,
+                            onToggleStep = { step ->
+                                onToggleStep(step)
+                                // Étape accomplie : on referme le panneau pour voir grimper le personnage
+                                if (!step.isCompleted) {
+                                    sheetScope.launch {
+                                        kotlinx.coroutines.delay(350)
+                                        sheetState.hide()
+                                        activeTabSheet = null
+                                    }
+                                }
+                            },
                             onAddStep = onAddStep,
                             onUpdateStepWeight = onUpdateStepWeight,
                             onReorderSteps = onReorderSteps,

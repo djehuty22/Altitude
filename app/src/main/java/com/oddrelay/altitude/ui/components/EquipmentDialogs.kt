@@ -161,7 +161,7 @@ private fun NextAchievementCard(item: EquipmentItem, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, CampGold.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, CampGold.copy(alpha = 0.5f)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier.fillMaxWidth()
     ) {

@@ -182,23 +182,23 @@ object Mountain3DEngine {
         val r = hypot(x.toDouble(), z.toDouble()).toFloat()
         val a = kotlin.math.atan2(-z, x)
         // Fond de vallée : les creux deviennent des lacs
-        val valley = Mountain3DEngine.fbmF(x * 0.075f, z * 0.075f) * 14f - 5.3f
+        val valley = fbmF(x * 0.075f, z * 0.075f) * 14f - 5.3f
         // Montée de la deuxième rangée entre r = 125 et 200, puis redescente
-        val rise = Mountain3DEngine.smoothstep(r, 125f, 200f) * (1f - 0.6f * Mountain3DEngine.smoothstep(r, 250f, 295f))
-        val irregular = 0.3f + 1.15f * Mountain3DEngine.smoothstep(
-            Mountain3DEngine.fbmF(kotlin.math.cos(a) * 2.4f + 5f, kotlin.math.sin(a) * 2.4f), 0.3f, 0.66f)
+        val rise = smoothstep(r, 125f, 200f) * (1f - 0.6f * smoothstep(r, 250f, 295f))
+        val irregular = 0.3f + 1.15f * smoothstep(
+            fbmF(cos(a) * 2.4f + 5f, sin(a) * 2.4f), 0.3f, 0.66f)
         // Bruit plus large et plus lisse : pentes moins abruptes
         val ridgeNoise = (nz(x * 0.015 + 31.0, z * 0.015) * 0.8 + nz(x * 0.035, z * 0.035 + 9.0) * 0.2).toFloat()
-        val crest = 1f - kotlin.math.abs(2f * ridgeNoise - 1f)
+        val crest = 1f - abs(2f * ridgeNoise - 1f)
         // Collines qui comblent l'espace entre la montagne et les crêtes
-        val foothills = Mountain3DEngine.smoothstep(r, 100f, 135f) * (1f - Mountain3DEngine.smoothstep(r, 185f, 230f)) *
-            (3f + Mountain3DEngine.fbmF(x * 0.045f + 17f, z * 0.045f) * 16f)
+        val foothills = smoothstep(r, 100f, 135f) * (1f - smoothstep(r, 185f, 230f)) *
+            (3f + fbmF(x * 0.045f + 17f, z * 0.045f) * 16f)
         var h = valley + foothills + rise * irregular * (5f + crest.pow(1.7f) * 39f)
         // Dernière rangée : augmenter 125f pour des sommets plus hauts
         if (r > 310f) {
             val v = (r - 310f) / 85f
-            val peak = Mountain3DEngine.fbmF(kotlin.math.cos(a) * 7f + 11f, kotlin.math.sin(a) * 7f)
-            h += kotlin.math.sin(v * PI.toFloat()) * (14f + 125f * peak * peak)
+            val peak = fbmF(cos(a) * 7f + 11f, sin(a) * 7f)
+            h += sin(v * PI.toFloat()) * (14f + 125f * peak * peak)
         }
         return h
     }

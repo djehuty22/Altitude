@@ -139,6 +139,7 @@ fun MountainScene(
     zoom: Float = 1.0f,
     isExpanded: Boolean = false,
     isUiHidden: Boolean = false,
+    quoteBottomPadding: androidx.compose.ui.unit.Dp = 24.dp,
     onToggleExpand: (() -> Unit)? = null,
     onToggleHideUi: (() -> Unit)? = null,
     altimeter: @Composable () -> Unit = {},
@@ -292,7 +293,7 @@ fun MountainScene(
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .then(if (applyTopStatusInset) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.End
         ) {
@@ -523,12 +524,12 @@ fun MountainScene(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .then(if (applyTopStatusInset) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
-                .padding(start = 12.dp, top = 10.dp)
+                .padding(start = 16.dp, top = 12.dp)
         ) {
             altimeter()
         }
 
-        // Rotating verified quote placed cleanly at the bottom (tap to switch quote)
+        // Citation en sous-titre, en bas (toucher pour changer)
         AnimatedVisibility(
             visible = showQuotes,
             enter = fadeIn(tween(500)),
@@ -536,8 +537,8 @@ fun MountainScene(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .then(if (isExpanded) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier)
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .then(if (applyTopStatusInset) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier)
+                .padding(start = 32.dp, end = 32.dp, bottom = quoteBottomPadding)
         ) {
             AnimatedContent(
                 targetState = quote,
@@ -547,42 +548,36 @@ fun MountainScene(
                 },
                 label = "quoteTransition"
             ) { current ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF050C1B).copy(alpha = 0.62f),
+                // Aucun cadre : seule une ombre détache le texte du ciel ou de la neige
+                val subtitleShadow = androidx.compose.ui.graphics.Shadow(
+                    color = Color.Black.copy(alpha = 0.95f),
+                    offset = Offset(0f, 2f),
+                    blurRadius = 8f
+                )
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 520.dp)
-                        .border(
-                            width = 1.dp,
-                            color = Color.White.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                        .clickable { onNextQuote() }
+                        .clickable { onNextQuote() },
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "« ${current.text} »",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontStyle = FontStyle.Italic,
-                                fontWeight = FontWeight.Medium,
-                                lineHeight = 17.sp
-                            ),
-                            color = Color.White.copy(alpha = 0.95f),
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = "— ${current.author}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AuroraPrimary,
+                    Text(
+                        text = "« ${current.text} »",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontStyle = FontStyle.Italic,
                             fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                            lineHeight = 20.sp,
+                            shadow = subtitleShadow
+                        ),
+                        color = Color.White,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "— ${current.author}",
+                        style = MaterialTheme.typography.labelSmall.copy(shadow = subtitleShadow),
+                        color = Color.White.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }

@@ -163,9 +163,10 @@ fun HabitTrackerSection(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "🪵🔥",
-                                fontSize = 32.sp
+                            androidx.compose.foundation.Image(
+                                painter = androidx.compose.ui.res.painterResource(com.oddrelay.altitude.R.drawable.ic_ach_logs),
+                                contentDescription = null,
+                                modifier = Modifier.size(48.dp)
                             )
                             Text(
                                 text = "Aucun feu de camp allumé",
@@ -458,9 +459,10 @@ private fun HabitCard(
                             modifier = Modifier.size(18.dp)
                         )
                     } else {
-                        Text(
-                            text = "🪵",
-                            fontSize = 16.sp
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(com.oddrelay.altitude.R.drawable.ic_ach_logs),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }

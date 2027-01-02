@@ -76,7 +76,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
         if (QuotesProvider.quotes.isNotEmpty()) kotlin.random.Random.nextInt(QuotesProvider.quotes.size) else 0
     )
     private val _showQuotes = MutableStateFlow(
-        prefs.getBoolean("pref_show_quotes", true)
+        true /* affichées à chaque ouverture */
     )
     private val _selectedCampProjectId = MutableStateFlow<Long?>(null)
     private val _celebrationProjectId = MutableStateFlow<Long?>(null)
@@ -683,7 +683,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
         val lUnlocked = totalLogs >= 1
         val lighter = EquipmentItem(
             id = "lighter",
-            title = "Briquet Tempête 🌩️",
+            title = "Briquet Tempête",
             requirementTitle = "Premier Feu",
             unlockCondition = "Cocher une habitude une première fois",
             description = "Un briquet à alésage étanche capable d'allumer un feu par grand vent alpin.",
@@ -697,7 +697,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
         val fUnlocked = maxStreak >= 7
         val flask = EquipmentItem(
             id = "flask",
-            title = "Gourde Isotherme 🧪",
+            title = "Gourde Isotherme",
             requirementTitle = "Hydratation des Cimes",
             unlockCondition = "Tenir une série de 7 jours sur une habitude",
             description = "Garde ton thé chaud à plus de 4 000 mètres de dénivelé.",
@@ -711,7 +711,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
         val aUnlocked = completedSteps >= 5 || maxStepsInCamp >= 5
         val iceAxe = EquipmentItem(
             id = "ice_axe",
-            title = "Piolet en Titane ⛏️",
+            title = "Piolet en Titane",
             requirementTitle = "Ascension Éclair",
             unlockCondition = "Valider 5 étapes",
             description = "Taillé pour tailler la glace vive et gravir les sommets sans trembler.",
@@ -725,7 +725,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
         val tUnlocked = completedCamps >= 1
         val tent = EquipmentItem(
             id = "tent",
-            title = "Tente de Haute Altitude ⛺",
+            title = "Tente de Haute Altitude",
             requirementTitle = "Premier Campement",
             unlockCondition = "Compléter un premier objectif",
             description = "Abri renforcé résistant aux tempêtes de neige et aux blizzards alpins.",
@@ -740,7 +740,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
         val lanternUnlocked = isNight || totalLogs >= 3
         val lantern = EquipmentItem(
             id = "lantern",
-            title = "Lanterne de Bivouac 🏮",
+            title = "Lanterne de Bivouac",
             requirementTitle = "Nuit Étoilée",
             unlockCondition = "Ouvrir l'app la nuit (21 h à 6 h) ou cocher des habitudes 3 fois",
             description = "Éclaire ton campement sous les aurores boréales et le ciel nocturne.",
@@ -754,7 +754,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
         val cUnlocked = projects.size >= 3
         val compass = EquipmentItem(
             id = "compass",
-            title = "Boussole en Laiton 🧭",
+            title = "Boussole en Laiton",
             requirementTitle = "Guide des Sommets",
             unlockCondition = "Créer 3 objectifs",
             description = "Indique toujours le vrai nord vers tes objectifs de vie.",
@@ -768,7 +768,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
         val crUnlocked = altitudeMeters >= 2000
         val crampons = EquipmentItem(
             id = "crampons",
-            title = "Crampons de Glace 🏔️",
+            title = "Crampons de Glace",
             requirementTitle = "Franchisseur des 2 000m",
             unlockCondition = "Atteindre 2 000 m d'altitude",
             description = "Offre une accroche imperturbable sur les glaciers vertigineux.",
@@ -782,7 +782,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
         val rUnlocked = maxStreak >= 14
         val rope = EquipmentItem(
             id = "rope",
-            title = "Corde de Cordée 🪢",
+            title = "Corde de Cordée",
             requirementTitle = "Gardien du Feu",
             unlockCondition = "Tenir une série de 14 jours sur une habitude",
             description = "Symbole de solidité et d'engagement constant face à la montagne.",
@@ -796,7 +796,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
         val bUnlocked = completedCamps >= 3
         val binoculars = EquipmentItem(
             id = "binoculars",
-            title = "Jumelles d'Observatoire 🔭",
+            title = "Jumelles d'Observatoire",
             requirementTitle = "Viseur de Sommet",
             unlockCondition = "Compléter 3 objectifs",
             description = "Permet de scruter les prochains sommets à conquérir au loin.",
@@ -810,7 +810,7 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
         val sUnlocked = overallProgress >= 0.999f
         val summitFlag = EquipmentItem(
             id = "summit_flag",
-            title = "Drapeau de Légende 🚩",
+            title = "Drapeau de Légende",
             requirementTitle = "Conquérant du Sommet (4 810m)",
             unlockCondition = "Valider toutes tes étapes (4 810 m)",
             description = "Le trophée suprême réservé à ceux qui atteignent le sommet absolu.",
@@ -838,16 +838,16 @@ class AltitudeViewModel(application: Application) : AndroidViewModel(application
         )
 
         val extras = listOf(
-            achievement("first_step", "Bottes de Marche 🥾", "Premier Pas", "Valider une première étape", "Toute grande ascension commence ici.", R.drawable.ic_equipment_crampons, completedSteps, 1, "étape"),
-            achievement("walker", "Bâton de Randonnée 🥢", "Marcheur Régulier", "Valider 15 étapes", "Un appui sûr pour garder le rythme.", R.drawable.ic_equipment_ice_axe, completedSteps, 15, "étapes"),
-            achievement("tireless", "Sac Grand Volume 🎒", "Infatigable", "Valider 30 étapes", "Assez grand pour les longues expéditions.", R.drawable.ic_equipment_tent, completedSteps, 30, "étapes"),
-            achievement("embers", "Réserve de Bûches 🪵", "Feu Nourri", "Cocher des habitudes 10 fois au total", "De quoi tenir toute la nuit.", R.drawable.ic_equipment_lighter, totalLogs, 10, "coches"),
-            achievement("blaze", "Grand Brasier 🔥", "Brasier des Cimes", "Cocher des habitudes 50 fois au total", "Un feu visible depuis la vallée.", R.drawable.ic_equipment_lantern, totalLogs, 50, "coches"),
-            achievement("month", "Sac de Couchage 🛌", "Un Mois de Constance", "Tenir une série de 30 jours sur une habitude", "La chaleur de la régularité.", R.drawable.ic_equipment_flask, maxStreak, 30, "jours"),
-            achievement("five_camps", "Fanion des Camps 🏕️", "Bâtisseur de Camps", "Compléter 5 objectifs", "Cinq camps dressés sur la montagne.", R.drawable.ic_equipment_summit_flag, completedCamps, 5, "camps"),
-            achievement("planner", "Carte Topographique 🗺️", "Grand Planificateur", "Créer 6 objectifs", "Tout l’itinéraire sous les yeux.", R.drawable.ic_equipment_compass, projects.size, 6, "objectifs"),
-            achievement("camp_two", "Altimètre 📡", "3 000 m Atteints", "Atteindre 3 000 m d’altitude", "L’air se fait plus rare.", R.drawable.ic_equipment_binoculars, altitudeMeters, 3000, "m"),
-            achievement("hard_pass", "Mousqueton 🧗", "Col Difficile", "Valider une étape de difficulté « Col difficile » (×3)", "Pour les passages les plus exigeants.", R.drawable.ic_equipment_rope, hardStepsDone, 1, "étape")
+            achievement("first_step", "Bottes de Marche", "Premier Pas", "Valider une première étape", "Toute grande ascension commence ici.", R.drawable.ic_ach_boot, completedSteps, 1, "étape"),
+            achievement("walker", "Bâton de Randonnée", "Marcheur Régulier", "Valider 15 étapes", "Un appui sûr pour garder le rythme.", R.drawable.ic_ach_pole, completedSteps, 15, "étapes"),
+            achievement("tireless", "Sac Grand Volume", "Infatigable", "Valider 30 étapes", "Assez grand pour les longues expéditions.", R.drawable.ic_ach_bigpack, completedSteps, 30, "étapes"),
+            achievement("embers", "Réserve de Bûches", "Feu Nourri", "Cocher des habitudes 10 fois au total", "De quoi tenir toute la nuit.", R.drawable.ic_ach_logs, totalLogs, 10, "coches"),
+            achievement("blaze", "Grand Brasier", "Brasier des Cimes", "Cocher des habitudes 50 fois au total", "Un feu visible depuis la vallée.", R.drawable.ic_ach_blaze, totalLogs, 50, "coches"),
+            achievement("month", "Sac de Couchage", "Un Mois de Constance", "Tenir une série de 30 jours sur une habitude", "La chaleur de la régularité.", R.drawable.ic_ach_sleep, maxStreak, 30, "jours"),
+            achievement("five_camps", "Fanion des Camps", "Bâtisseur de Camps", "Compléter 5 objectifs", "Cinq camps dressés sur la montagne.", R.drawable.ic_ach_camps, completedCamps, 5, "camps"),
+            achievement("planner", "Carte Topographique", "Grand Planificateur", "Créer 6 objectifs", "Tout l’itinéraire sous les yeux.", R.drawable.ic_ach_map, projects.size, 6, "objectifs"),
+            achievement("camp_two", "Altimètre", "3 000 m Atteints", "Atteindre 3 000 m d’altitude", "L’air se fait plus rare.", R.drawable.ic_ach_gauge, altitudeMeters, 3000, "m"),
+            achievement("hard_pass", "Mousqueton", "Col Difficile", "Valider une étape de difficulté « Col difficile » (×3)", "Pour les passages les plus exigeants.", R.drawable.ic_ach_carab, hardStepsDone, 1, "étape")
         )
 
         return listOf(lighter, flask, iceAxe, tent, lantern, compass, crampons, rope, binoculars, summitFlag) + extras
